@@ -1,5 +1,6 @@
 """Optional browser smoke test: pip install playwright; playwright install chromium."""
 from pathlib import Path
+import json
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from app import Server
@@ -36,6 +37,29 @@ try:
         assert page.locator(".receipt-row").count()==2
         assert not errors,errors
         page.screenshot(path="receipt-check.png")
+        page.get_by_role("button",name="New scan").click()
+        page.locator('input[data-account="x"]').check()
+        page.get_by_placeholder("@youraccount").fill("@sample")
+        page.get_by_role("button",name="Open scan task").click()
+        assert "Do not use APIs" in page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
+        page.get_by_role("button",name="Done",exact=True).click()
+        scan={"format":"social-cleanup-scan-v1","network":"x","account":"@sample","coverage":["Replies checked"],
+              "items":[{"network":"x","account":"@sample","type":"comment","source_id":"123","text":"Everyone go spam their inbox.","date":"2025-01-20","url":"https://x.com/sample/status/123"}]}
+        page.locator('input[data-upload="x"]').set_input_files({"name":"x-scan.json","mimeType":"application/json","buffer":json.dumps(scan).encode()})
+        page.get_by_text("x-scan.json",exact=True).wait_for()
+        page.get_by_role("button",name="Build report").click()
+        page.get_by_role("heading",name="Review findings").wait_for()
+        page.locator(".result-list input[data-row]").first.check()
+        page.get_by_role("button",name="Review 1 action").click()
+        page.get_by_role("button",name="Prepare approved tasks").click()
+        page.get_by_role("button",name="Open cleanup task").click()
+        instructions=page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
+        example=instructions.split("## Output JSON example\n\n")[1].split("\n\n## Original published skill")[0]
+        receipt=json.loads(example)
+        receipt["results"][0].update(status="verified",detail="Test fixture: exact item confirmed on screen.")
+        page.get_by_role("button",name="Done",exact=True).click()
+        page.locator("input[data-receipt]").set_input_files({"name":"x-receipt.json","mimeType":"application/json","buffer":json.dumps(receipt).encode()})
+        page.get_by_text("verified · from skill",exact=True).wait_for()
         browser.close()
 finally:
     server.shutdown();server.server_close()

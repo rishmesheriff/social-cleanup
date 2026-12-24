@@ -50,7 +50,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.authorized():return self.send({"error":"Open the launcher URL to access the workspace."},403)
         if path=="/api/catalog":return self.send(list(CATALOG.values()))
         if path=="/api/state":return self.send(self.server.workspace.snapshot())
-        if path=="/api/tasks":return self.send(self.server.workspace.manual_tasks())
+        if path=="/api/tasks":return self.send(self.server.workspace.pending_tasks())
         return self.send({"error":"Not found"},404)
     def do_POST(self):
         if not self.authorized() or self.headers.get("Origin") not in (None,self.server.address):
@@ -62,17 +62,16 @@ class Handler(BaseHTTPRequestHandler):
             w=self.server.workspace
             if self.path=="/api/scan":result=w.start(data)
             elif self.path=="/api/approval":result=w.approve(data["run"],data["ids"])
-            elif self.path=="/api/execute":result=w.execute(data["handle"])
+            elif self.path=="/api/confirm":result=w.confirm(data["handle"])
+            elif self.path=="/api/receipt":result=w.import_receipt(data)
             elif self.path=="/api/stop":
                 w.stop=True;result=w.snapshot()
             elif self.path=="/api/reset":
-                if w.state=="executing":raise ValueError("Stop remaining actions and wait for the receipt first.")
                 w.reset();result=w.snapshot()
             elif self.path=="/api/skill":
                 if data.get("network") not in CATALOG:raise ValueError("Unknown network.")
                 result={"task":task_prompt(data["network"],data["account"],data["scope"])}
             elif self.path=="/api/exit":
-                if w.state=="executing":raise ValueError("Wait for the current action.")
                 result={"closed":True};threading.Thread(target=self.server.shutdown,daemon=True).start()
             else:return self.send({"error":"Not found"},404)
             return self.send(result)

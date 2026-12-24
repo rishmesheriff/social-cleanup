@@ -40,7 +40,7 @@ def date_value(value):
     except (ValueError,OverflowError,OSError):
         return ""
 
-def make_row(network, account, kind, content, timestamp="", url="", source_id="", context="", source="archive", live=False, principal="", extra=None):
+def make_row(network, account, kind, content, timestamp="", url="", source_id="", context="", source="archive"):
     if kind not in CATEGORIES:
         return None
     content = str(content or "")[:12000]
@@ -51,8 +51,7 @@ def make_row(network, account, kind, content, timestamp="", url="", source_id=""
     key = hashlib.sha256(json.dumps([network,account,kind,source_id or [content,date,url]],ensure_ascii=False).encode()).hexdigest()[:28]
     version = hashlib.sha256(json.dumps([content,context,date,source_id],ensure_ascii=False).encode()).hexdigest()
     return dict(id=key,network=network,account=account,kind=kind,text=content,date=date,url=url,
-                source_id=source_id,context=context,source=source,live=live,principal=principal,
-                version=version,extra=extra or {})
+                source_id=source_id,context=context,source=source,version=version)
 
 def json_data(raw):
     s = raw.decode("utf-8-sig")
@@ -67,7 +66,7 @@ def standard_rows(data, network, account):
         return []
     rows=[]
     for d in data:
-        if not isinstance(d,dict) or d.get("network",network).lower()!=network:
+        if not isinstance(d,dict) or str(d.get("network",network)).lower()!=network:
             continue
         if d.get("account") and str(d["account"]).lstrip("@").casefold()!=account.lstrip("@").casefold():
             continue
@@ -97,6 +96,14 @@ def extract_file(name,raw,network,account):
         return [],"Unsupported file format"
     data=json_data(raw)
     rows=standard_rows(data,network,account)
+    if isinstance(data,dict) and data.get("format")=="social-cleanup-scan-v1":
+        if data.get("network")!=network or str(data.get("account","")).lstrip("@").casefold()!=account.lstrip("@").casefold():
+            raise ValueError("The scan report belongs to a different account or platform.")
+        coverage=data.get("coverage",[])
+        if not isinstance(coverage,list):
+            coverage=[]
+        notes="; ".join(str(note)[:300] for note in coverage[:10] if isinstance(note,str))
+        return rows,"Screen scan · "+(notes or "coverage details unavailable")
     if rows:
         return rows,"Normalized activity"
     if network=="x" and isinstance(data,list):
@@ -181,7 +188,8 @@ def read_archive(upload,network,account):
             if rows or len(notes)<8:
                 notes.append(f"{PurePosixPath(filename).name}: {len(rows)} entries · {note}")
         except (ValueError,UnicodeError,AttributeError,TypeError) as exc:
-            notes.append(f"{PurePosixPath(filename).name}: could not read this activity format")
+            notes.append(f"{PurePosixPath(filename).name}: could not read this activity format"
+                         + (" for this account" if "different account" in str(exc) else ""))
         if len(found)>MAX_ROWS:
             raise ValueError("More than 20,000 entries. Split the input into smaller files.")
     return found,notes or ["No supported activity files found."]

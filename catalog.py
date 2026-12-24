@@ -6,11 +6,11 @@ import sys
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 NETWORKS = [
-    ("instagram", "Instagram", "IG", "#c13584", "comments, posts, likes", "https://www.instagram.com/", "archive"),
-    ("youtube", "YouTube", "YT", "#dc2626", "comments, videos, likes", "https://www.youtube.com/feed/history/comment_history", "connected"),
-    ("x", "X / Twitter", "X", "#101828", "posts, replies, likes, reposts", "https://x.com/settings/download_your_data", "connected"),
+    ("instagram", "Instagram", "IG", "#c13584", "comments, posts, likes", "https://www.instagram.com/"),
+    ("youtube", "YouTube", "YT", "#dc2626", "comments, videos, likes", "https://www.youtube.com/feed/history/comment_history"),
+    ("x", "X / Twitter", "X", "#101828", "posts, replies, likes, reposts", "https://x.com/"),
 ]
-CATALOG = {n[0]: dict(zip(("id","name","icon","color","types","url","mode"),n)) for n in NETWORKS}
+CATALOG = {n[0]: dict(zip(("id","name","icon","color","types","url"),n)) for n in NETWORKS}
 PUBLISHED = {"instagram","youtube","x"}
 CATEGORIES = ("post", "comment", "like", "repost", "video", "save")
 REASONS = ("harassment", "threat", "identity", "privacy", "keywords")
