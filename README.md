@@ -8,10 +8,12 @@ A local workspace for reviewing Instagram, X and YouTube activity with the origi
 
 ## Get started
 
+> **Sign in before scanning a real account.** Open each platform you want to scan in the same browser and browser profile your agent controls. Sign into Instagram, X or YouTube there and switch to the exact account or YouTube channel you plan to review. The demo works without signing in.
+
 1. Open the [GitHub Releases](https://github.com/rishmesheriff/social-cleanup/releases) page and download **SocialCleanup-Windows.exe**.
 2. Double-click the executable. It opens a private local workspace in your default browser. Keep the small launcher window open.
 3. Choose **Try demo** to explore the full process offline.
-4. Select an account, set the scope, and choose **Open scan task**. Copy the instructions into your browser-capable agent or attach the downloaded task.
+4. In Social Cleanup, enter the handle you signed into on each platform. Set the scope and choose **Open scan task**. Copy the instructions into your browser-capable agent or attach the downloaded task.
 5. Import the JSON scan report and select **Build report**. Save a copy, or select individual items and use **Review actions → Prepare approved tasks**.
 6. Open each approved task in the browser-capable agent, confirm the proposed actions there and import the JSON receipt in **Activity**.
 7. When finished, go to **Settings → Exit application**.
@@ -38,6 +40,8 @@ On macOS or Linux, use python3 if appropriate. No Python packages are required. 
 ## Screen-control workflow
 
 The app generates tasks using the original skills in the skills/ directory. The browser-capable agent uses your signed-in session to inspect visible account history and controls. Each platform gets a separate task, so you can run read-only scans separately and review them together.
+
+If a session has expired or the wrong account is active, sign in or switch accounts yourself in that browser and then resume the task. Enter passwords and verification codes on the platform’s own sign-in page.
 
 You need a browser-capable agent for signed-in work. The Windows download handles reports, selections, task preparation and receipt import. It does not include an agent runtime. Social platform API keys, OAuth setup and API credits are unnecessary for this version. The agent you choose may have its own usage fees.
 

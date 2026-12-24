@@ -33,7 +33,7 @@ function render(){
 function setup(){
   const selected=Object.values(accounts).filter(a=>a.selected);
   main.innerHTML=header("Choose what to scan","Set your scope, run the published cleanup skills, and bring their reports back here.",btn("Try demo","secondary","demo"))+
-  '<div class="trust-banner"><span class="trust-icon">✓</span><div><strong>Screen controls only</strong><span>Run the skill in a browser-capable agent with your signed-in account. Scans are read-only.</span></div></div>'+
+  '<div class="trust-banner"><span class="trust-icon">✓</span><div><strong>Sign in before scanning a real account</strong><span>Sign into each selected platform in the browser profile your agent controls. Switch to the exact account or YouTube channel you want to scan. The demo works without signing in.</span></div></div>'+
   '<div class="setup-grid"><section class="panel"><div class="panel-title"><h2>Accounts</h2><span class="muted">'+selected.length+' of 3 selected</span></div><div class="accounts">'+catalog.map(c=>{
     const a=accounts[c.id];
     return '<article class="account '+(a.selected?"chosen":"")+'"><label class="account-head"><input type="checkbox" data-account="'+c.id+'" '+(a.selected?"checked":"")+'>'+mark(c.id)+'<span class="grow"><strong>'+E(c.name)+'</strong><small>'+E(c.types)+'</small></span><span class="pill teal">Cleanup skill</span></label>'+
@@ -143,10 +143,10 @@ function watch(){
     }catch(e){clearInterval(poll);notice(e.message)}
   },600);
 }
-function showTask(title,filename,task){
+function showTask(title,filename,task,network,account){
   skillTask={filename,task};
   document.querySelector("#skill-task")?.remove();
-  main.insertAdjacentHTML("beforeend",'<dialog id="skill-task"><h2>'+E(title)+'</h2><p>Copy these instructions into a browser-capable agent with access to your signed-in browser, or download the task and attach it there.</p><textarea readonly rows="13" aria-label="Cleanup skill instructions">'+E(task)+'</textarea><div class="field-actions">'+btn("Copy instructions","primary","copy-task")+btn("Download task","secondary","download-task")+btn("Done","secondary","close-task")+'</div></dialog>');
+  main.insertAdjacentHTML("beforeend",'<dialog id="skill-task"><h2>'+E(title)+'</h2><p><strong>Before you run this task, sign into '+E(meta(network).name)+' as '+E(account)+'</strong> in the browser profile your agent controls.</p><p>Copy these instructions into the agent or download and attach the task.</p><textarea readonly rows="13" aria-label="Cleanup skill instructions">'+E(task)+'</textarea><div class="field-actions">'+btn("Copy instructions","primary","copy-task")+btn("Download task","secondary","download-task")+btn("Done","secondary","close-task")+'</div></dialog>');
   document.querySelector("#skill-task").showModal();
 }
 async function loadReceipt(input){
@@ -184,8 +184,8 @@ async function action(name,el){
       case "export":saveHTML();notice("HTML report saved. It may contain personal content.");return;
       case "export-json":download("social-cleanup-report.json",JSON.stringify({format:"social-cleanup-report-v1",demo:snapshot.demo,coverage:snapshot.coverage,items:snapshot.rows},null,2));notice("JSON report saved. It may contain personal content.");return;
       case "receipt":download("social-cleanup-receipt.json",JSON.stringify(snapshot.receipt,null,2));return;
-      case "task":{const tasks=await api("tasks");const t=tasks.find(t=>t.id===el.dataset.id);if(t)showTask("Approved cleanup task",t.network+"-approved-cleanup.md",t.task);return}
-      case "skill":{const a=accounts[el.dataset.net];if(!a.account.trim())return notice("Enter the account handle first.");const d=await api("skill",{network:a.network,account:a.account.trim(),scope});showTask("Read-only scan task",a.network+"-scan-task.md",d.task);return}
+      case "task":{const tasks=await api("tasks");const t=tasks.find(t=>t.id===el.dataset.id);if(t)showTask("Approved cleanup task",t.network+"-approved-cleanup.md",t.task,t.network,t.account);return}
+      case "skill":{const a=accounts[el.dataset.net];if(!a.account.trim())return notice("Enter the account handle first.");const d=await api("skill",{network:a.network,account:a.account.trim(),scope});showTask("Read-only scan task",a.network+"-scan-task.md",d.task,a.network,a.account.trim());return}
       case "copy-task":await navigator.clipboard.writeText(skillTask.task);notice("Instructions copied.");return;
       case "download-task":download(skillTask.filename,skillTask.task,"text/markdown");return;
       case "close-task":{const d=document.querySelector("#skill-task");d.close();d.remove();skillTask=null;return}

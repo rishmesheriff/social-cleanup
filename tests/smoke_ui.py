@@ -16,6 +16,7 @@ try:
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.goto(server.address+"/#"+server.token)
         page.get_by_role("button",name="Try demo").wait_for()
+        page.get_by_text("Sign in before scanning a real account",exact=True).wait_for()
         page.screenshot(path="setup-check.png")
         page.get_by_role("button",name="Try demo").click()
         page.get_by_role("heading",name="Review findings").wait_for()
@@ -41,6 +42,7 @@ try:
         page.locator('input[data-account="x"]').check()
         page.get_by_placeholder("@youraccount").fill("@sample")
         page.get_by_role("button",name="Open scan task").click()
+        page.get_by_text("Before you run this task, sign into X / Twitter as @sample",exact=True).wait_for()
         assert "Do not use APIs" in page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
         page.get_by_role("button",name="Done",exact=True).click()
         scan={"format":"social-cleanup-scan-v1","network":"x","account":"@sample","coverage":["Replies checked"],
@@ -53,6 +55,7 @@ try:
         page.get_by_role("button",name="Review 1 action").click()
         page.get_by_role("button",name="Prepare approved tasks").click()
         page.get_by_role("button",name="Open cleanup task").click()
+        page.get_by_text("Before you run this task, sign into X / Twitter as @sample",exact=True).wait_for()
         instructions=page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
         example=instructions.split("## Output JSON example\n\n")[1].split("\n\n## Original published skill")[0]
         receipt=json.loads(example)
