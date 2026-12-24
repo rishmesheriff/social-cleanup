@@ -43,11 +43,68 @@ class Tests(unittest.TestCase):
         with self.assertRaises(ValueError):w.import_receipt(receipt)
         self.assertEqual(w.receipt[0]["status"],"pending")
         receipt["results"][0]["id"]=w.rows[0]["id"]
+        with self.assertRaises(ValueError):w.import_receipt(receipt)
+        w.change_task(task["id"],"begin")
+        with self.assertRaises(ValueError):w.change_task(task["id"],"cancel")
         w.import_receipt(receipt)
         self.assertEqual(w.receipt[0]["source"],"skill receipt")
         self.assertEqual(w.receipt[0]["status"],"verified")
         self.assertFalse(w.pending_tasks())
         with self.assertRaises(ValueError):w.import_receipt(receipt)
+    def test_festival_and_address_detection(self):
+        from catalog import review
+        self.assertEqual(review("2025 Texas Street Food Festival", ["privacy"])[0],"keep")
+        self.assertEqual(review("Visit 123 Texas Street", ["privacy"])[0],"flagged")
+
+    def test_screen_flow(self):
+        w=Workspace()
+        accounts=[dict(network="facebook",account="first",kinds=["like"]),
+                  dict(network="threads",account="second",kinds=["comment"])]
+        scope=dict(kinds=["post"],reasons=["harassment"])
+        result=w.begin_screen_scan(dict(accounts=accounts,scope=scope))
+        self.assertEqual(result["snapshot"]["state"],"collecting")
+        self.assertEqual([a["kinds"] for a in result["accounts"]],[["like"],["comment"]])
+        report=dict(format="social-cleanup-scan-v1",scan_id=w.run,network="facebook",account="first",
+                    coverage=["Visible likes only"],items=[dict(type="like",text="sample",source_id="1"),
+                                                         dict(type="post",text="out of scope")])
+        with self.assertRaises(ValueError):w.return_screen_scan("old","facebook",report)
+        with self.assertRaises(ValueError):w.return_screen_scan(w.run,"threads",report)
+        with self.assertRaises(ValueError):w.return_screen_scan(w.run,"facebook",{**report,"account":"other"})
+        with self.assertRaises(ValueError):w.return_screen_scan(w.run,"facebook",dict(report,scan_id="old"))
+        w.return_screen_scan(w.run,"facebook",report)
+        with self.assertRaises(ValueError):w.return_screen_scan(w.run,"facebook",report)
+        self.assertEqual(len(w.rows),1)
+        self.assertEqual(w.active_scan_task()["accounts"][0]["network"],"threads")
+        with self.assertRaises(ValueError):w.approve(w.run,[w.rows[0]["id"]])
+        comments=[dict(type="comment",text="Thanks",context=parent) for parent in ("One","Two","One")]
+        w.return_screen_scan(w.run,"threads",dict(report,network="threads",account="second",items=comments))
+        self.assertEqual(w.state,"report")
+        self.assertEqual(len(w.rows),3)
+        self.assertEqual(w.receipt,[])
+        self.assertFalse(w.pending_tasks())
+        approved=w.approve(w.run,[w.rows[0]["id"]])
+        w.confirm(approved["handle"])
+        task=w.pending_tasks()[0]
+        with self.assertRaises(ValueError):w.begin_screen_scan(dict(accounts=accounts,scope=scope))
+        restored=w.change_task(task["id"],"cancel")
+        self.assertEqual(restored["items"],[w.rows[0]["id"]])
+        self.assertFalse(w.pending_tasks())
+        with self.assertRaises(ValueError):w.change_task(task["id"],"begin")
+        w.approve(w.run,restored["items"])
+
+    def test_stop_screen_scan_and_reject_late_result(self):
+        w=Workspace()
+        w.begin_screen_scan(dict(accounts=[dict(network="facebook",account="first"),
+                                           dict(network="threads",account="second")],
+                                 scope=dict(kinds=["like"],reasons=["harassment"])))
+        report=dict(format="social-cleanup-scan-v1",scan_id=w.run,network="facebook",account="first",
+                    coverage=["Likes unavailable"],items=[])
+        w.return_screen_scan(w.run,"facebook",report)
+        w.stop_scan(w.run)
+        self.assertEqual(w.state,"report")
+        self.assertEqual([c["status"] for c in w.coverage],["Returned","Stopped"])
+        with self.assertRaises(ValueError):w.return_screen_scan(w.run,"threads",report)
+
     def test_stale_and_duplicate_approval(self):
         w=self.demo()
         ident=w.rows[0]["id"]

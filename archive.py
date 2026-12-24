@@ -50,7 +50,8 @@ def make_row(network, account, kind, content, timestamp="", url="", source_id=""
     url = safe_link(url, network)
     date = date_value(timestamp)
     source_id = str(source_id or "")[:200]
-    key = hashlib.sha256(json.dumps([network,account_key(network,account),kind,source_id or [content,date,url]],ensure_ascii=False).encode()).hexdigest()[:28]
+    evidence = source_id or [content, date, url, context if not url else ""]
+    key = hashlib.sha256(json.dumps([network, account_key(network, account), kind, evidence], ensure_ascii=False).encode()).hexdigest()[:28]
     version = hashlib.sha256(json.dumps([content,context,date,source_id],ensure_ascii=False).encode()).hexdigest()
     return dict(id=key,network=network,account=account,kind=kind,text=content,date=date,url=url,
                 source_id=source_id,context=context,source=source,version=version)

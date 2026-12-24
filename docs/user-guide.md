@@ -6,13 +6,13 @@
 
 Start with **Try demo** if you want to learn the workflow using fictional accounts. All screenshots below use fictional data. The approval and results screens show simulated actions.
 
-In Codex, **Use Social Cleanup** opens setup when [the launcher skill is installed](installation.md#use-the-launcher-skill-in-codex). Make your selections there and say **Start scan**. You can also use the app's **Prepare scan task** button to hand the task to a browser-capable agent that waits for the same instruction.
+Install the [launcher skill](installation.md#use-the-launcher-skill-in-codex) and say **Use Social Cleanup** in Codex. The app opens to your choices. Say **Start scan** when ready.
 
 ## 1. Choose the accounts and scope
 
 1. Open **New scan** and select the platforms you want to review.
 2. Enter the exact handle or channel name for each selected account. On Reddit you can use the u/ prefix. On LinkedIn you can use the personal profile slug.
-3. Select the activity types, date range and review criteria. Social Cleanup applies the supported portion of that scope to each platform. For a first run, use a small set of recent posts or comments so you can check the report closely.
+3. Select the activity types, date range and review criteria. Use the shared activity types as defaults. Adjust the checkboxes on an account card to customize its activity. Choose **Use shared activity types** to restore the defaults. For a first run, use a small set of recent posts or comments so you can check the report closely.
 
 If you set a date range, items with unknown activity dates are excluded and noted in **Scan coverage**. Leave the date fields blank if you want the report to include accessible activity with unknown dates.
 
@@ -21,13 +21,15 @@ If you set a date range, items with unknown activity dates are excluded and note
 ## 2. Run each read-only scan
 
 1. Sign into each selected platform **in the browser profile your agent controls**. Switch to the exact profile or channel you entered in the app.
-2. Say **Start scan** in Codex once you’re happy with the selection. For a manual handoff, choose **Prepare scan task**, then use **Copy instructions** or **Download task** to give it to your browser-capable agent. Say **Start scan** there when ready. For an individual account task, use **Open scan task** on its card.
-3. The agent waits for your instruction, checks the signed-in identity on every selected platform, then reads the visible activity and saves one JSON scan file per account. A scan makes zero account changes.
-4. An agent that can control this app can import the files and choose **Build report** for you. To import them yourself, close the task dialog and choose **Import scan report** on each matching account card. Then choose **Build report**.
+2. Say **Start scan** in Codex. The installed skill selects **Start scan** in the app, reads the scope, verifies all active profiles and begins the read-only review. If you already opened the instructions, say **Start scan** with that dialog open. The desktop button prepares the session for your agent.
+3. Follow any sign-in prompt in your browser and tell the agent when you’re ready. The agent returns results through each account’s progress card. The last result opens the report with zero selections. A scan makes zero social account changes.
+4. If interrupted, keep the launcher running and reopen **Reports**. **Open scan instructions** lists the remaining accounts. **Stop and show results** ends collection and marks missing coverage in the report.
 
-If the agent asks you to sign in, use the platform’s own sign-in page, then resume. If you want to proceed with fewer accounts, change the selection and run the updated scan task.
+For a manual handoff, click **Start scan**, copy or download the instructions and tell your browser-capable agent **Start scan**. Each returned JSON needs the scan ID in the example. For previous reports or offline archives, use **Manual scan or file import** on each account card and choose **Build report**.
 
-![The Prepare scan task dialog lists three fictional accounts and their selected activity types, with sign-in, copy and download controls.](scan-task.png)
+![Scan instructions show the chosen accounts and activity types.](scan-task.png)
+
+![The progress screen shows which accounts have returned results.](scan-progress.png)
 
 ## 3. Build the report and review findings
 
@@ -61,11 +63,13 @@ Deleting authored content can be permanent. A like or repost action applies to y
 
 ![The demo approval screen shows two selected items and the exact action for each, with a Remove control per row.](approval.png)
 
+![Pending actions can be edited or canceled before cleanup starts.](pending.png)
+
 ## 5. Run approved tasks and import receipts
 
-1. Go to **Activity** and choose **Open cleanup task** for the account you want to act on.
-2. Copy or download the task and give it to your agent. It verifies the active account and exact item, then asks for confirmation before using the visible controls.
-3. Save the JSON receipt returned by the agent. In **Activity**, choose **Import skill receipt** while the approved task is still in the current session.
+1. In **Activity**, use **Edit selection** to reopen an account’s pending choices, or **Cancel task** to return its items to the report. Each option invalidates the old task. You can also edit pending items from the report inspector.
+2. Choose **Open cleanup task** and ask your agent to review it. Confirm the exact account and items with the agent. It must check that the same task is still pending and choose **Start approved cleanup** before changing the account.
+3. The agent returns the observed outcomes with **Paste receipt** or **Import skill receipt** in Activity. A running task stays locked until its results arrive. For interrupted cleanup, verify each outstanding item on screen before recording its outcome.
 4. Check **Action results**. **Verified** means the agent reported specific screen evidence. **Unverified** means the outcome needs checking. **Skipped**, **Failed**, and **Stopped** include a reason when supplied. Use **Export receipt** to save a copy.
 
 If an outcome is uncertain, open the original and check the exact item before deciding whether to retry. The app matches each receipt to the approved task and its item IDs.

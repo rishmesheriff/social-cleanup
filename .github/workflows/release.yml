@@ -19,8 +19,11 @@ jobs:
       - run: python tests/smoke_package.py
       - shell: pwsh
         run: |
-          $hash = (Get-FileHash dist/SocialCleanup-Windows.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  SocialCleanup-Windows.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Compress-Archive -Path skills/social-cleanup -DestinationPath dist/SocialCleanup-Skill.zip
+          Get-ChildItem -Path dist/*.exe,dist/*.zip -File | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content -Encoding ascii dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: SocialCleanup-Windows
@@ -29,4 +32,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$env:GITHUB_REF_NAME" dist/SocialCleanup-Windows.exe dist/SHA256SUMS.txt --generate-notes --notes "Before a real scan or cleanup, sign into each selected platform in the browser profile your agent controls and verify the active account or channel. The demo works without signing in."
+          gh release create "$env:GITHUB_REF_NAME" dist/SocialCleanup-Windows.exe dist/SocialCleanup-Skill.zip dist/SHA256SUMS.txt --generate-notes --notes "Install the updated Codex launcher from SocialCleanup-Skill.zip. Sign into your chosen accounts, set activity per platform and say Start scan. The agent returns the combined report automatically. Review and confirm the exact items before changing your accounts."

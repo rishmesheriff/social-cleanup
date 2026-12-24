@@ -5,7 +5,17 @@ import json
 import secrets
 import threading
 from catalog import CATALOG, CATEGORIES, REASONS, UPSTREAM_SKILLS, action_name, review, skill_text, account_key
-from archive import read_archive, make_row, date_value
+from archive import MAX_ROWS, standard_rows, read_archive, make_row, date_value
+
+
+def account_scope(account, scope):
+    if "kinds" in account:
+        kinds = account["kinds"]
+        if not isinstance(kinds, list) or not kinds or any(kind not in CATEGORIES for kind in kinds):
+            raise ValueError("Choose at least one activity type for each account.")
+        scope = {**scope, "kinds": kinds}
+    return platform_scope(account["network"], scope)
+
 
 def demo_rows(network,account):
     fixed=[
@@ -60,10 +70,10 @@ def validate_scan_request(data):
     if not isinstance(scope,dict):
         raise ValueError("Choose a scan scope.")
     kinds=scope.get("kinds")
-    if not isinstance(kinds,list) or not kinds or any(kind not in CATEGORIES for kind in kinds):
+    if not isinstance(kinds,list) or (not kinds and not all(a.get("kinds") for a in accounts)) or any(kind not in CATEGORIES for kind in kinds):
         raise ValueError("Choose at least one supported content type.")
     for a in accounts:
-        platform_scope(a["network"],scope)
+        account_scope(a,scope)
     reasons=scope.get("reasons")
     if not isinstance(reasons,list) or not reasons or any(reason not in REASONS for reason in reasons):
         raise ValueError("Choose at least one review reason.")
@@ -77,7 +87,6 @@ def validate_scan_request(data):
 def scan_worker(cfg,scope,demo):
     n=cfg["network"];account=cfg["account"]
     try:
-        kinds=platform_scope(n,scope)["kinds"]
         if demo:
             rows=demo_rows(n,account);notes=["Fictional example; complete sample."]
         else:
@@ -85,34 +94,45 @@ def scan_worker(cfg,scope,demo):
             for file in cfg.get("files",[]):
                 result,info=read_archive(file,n,account);rows.extend(result);notes.extend(info)
             if not cfg.get("files"):raise ValueError("Choose an activity export or import a skill scan.")
-        result={}
-        excluded=0
-        for row in rows:
-            if row["kind"] not in kinds:
-                excluded+=1
-                continue
-            if not row["date"] and (scope.get("start") or scope.get("end")):
-                continue
-            day=row["date"][:10]
-            if scope.get("start") and day<scope["start"] or scope.get("end") and day>scope["end"]:continue
-            state,label,why=review(row["text"],scope["reasons"],scope.get("keywords",""),unavailable=not row["text"].strip())
-            a=row.get("assessment",{})
-            if a.get("status")=="flagged" and a.get("category") in scope["reasons"] and a.get("reason") and row["text"].strip():
-                state,label,why="flagged",a["category"].title(),"Imported skill finding: "+a["reason"]
-            elif a.get("status")=="context" and a.get("reason") and state!="flagged":
-                state,label,why="context","Needs context","Imported skill finding: "+a["reason"]
-            row.update(state=state,label=label,reason=why,action=action_name(n,row["kind"]),
-                       actionable=demo or bool(row["source_id"] or row["url"]))
-            result[row["id"]]=row
-        if excluded:
-            notes.append(f"{excluded} entries were outside the selected or supported activity types.")
-        if any(not r["date"] for r in rows) and (scope.get("start") or scope.get("end")):
-            notes.append("Records without a known activity date were excluded by the date filter.")
-        return dict(network=n,account=account,rows=list(result.values()),notes=notes,error=False)
+        return review_rows(cfg, scope, rows, notes, demo)
     except Exception as exc:
         return dict(network=n,account=account,rows=[],notes=[str(exc) if isinstance(exc,ValueError) else "Could not read the files for this account."],error=True)
 
-def task_prompt(network, account, scope, entries=None, task_id=None):
+
+def review_rows(cfg, scope, rows, notes, demo=False):
+    n, account = cfg["network"], cfg["account"]
+    kinds = account_scope(cfg, scope)["kinds"]
+    result={}
+    excluded=0
+    duplicates=0
+    for row in rows:
+        if row["kind"] not in kinds:
+            excluded+=1
+            continue
+        if not row["date"] and (scope.get("start") or scope.get("end")):
+            continue
+        day=row["date"][:10]
+        if scope.get("start") and day<scope["start"] or scope.get("end") and day>scope["end"]:continue
+        state,label,why=review(row["text"],scope["reasons"],scope.get("keywords",""),unavailable=not row["text"].strip())
+        a=row.get("assessment",{})
+        if a.get("status")=="flagged" and a.get("category") in scope["reasons"] and a.get("reason") and row["text"].strip():
+            state,label,why="flagged",a["category"].title(),"Imported skill finding: "+a["reason"]
+        elif a.get("status")=="context" and a.get("reason") and state!="flagged":
+            state,label,why="context","Needs context","Imported skill finding: "+a["reason"]
+        row.update(state=state,label=label,reason=why,action=action_name(n,row["kind"]),
+                   actionable=demo or bool(row["source_id"] or row["url"]))
+        if row["id"] in result:
+            duplicates+=1
+        result[row["id"]]=row
+    if excluded:
+        notes.append(f"{excluded} entries were outside the selected or supported activity types.")
+    if any(not r["date"] for r in rows) and (scope.get("start") or scope.get("end")):
+        notes.append("Records without a known activity date were excluded by the date filter.")
+    if duplicates:
+        notes.append(f"{duplicates} duplicate entries were merged.")
+    return dict(network=n,account=account,rows=list(result.values()),notes=notes,error=False)
+
+def task_prompt(network, account, scope, entries=None, task_id=None, scan_id=None):
     instructions=skill_text(network)
     scope=platform_scope(network,scope)
     if entries is not None:
@@ -137,7 +157,7 @@ def task_prompt(network, account, scope, entries=None, task_id=None):
         purpose=("Wait for the user to say Start scan after selecting their accounts and criteria. Preparing or copying this task is not that instruction. "
                  "Then run the included skill in scan-only mode. Read accessible history within the selected scope and make zero account changes. "
                  "Include reviewed own activity, including no-match entries. Exclude DMs, private chats, drafts and moderation. "
-                 "Save a JSON file named "+network+"-scan.json for import into Social Cleanup. "
+                 "Use "+network+"-scan.json if a file transfer is needed. "
                  "Set coverage to an array of visible date ranges, categories, limits, and any unavailable areas. "
                  "For unknown values use an empty string. Do not invent dates, URLs or IDs.")
         example={"format":"social-cleanup-scan-v1","network":network,"account":account,"coverage":["Describe coverage and gaps"],
@@ -145,12 +165,17 @@ def task_prompt(network, account, scope, entries=None, task_id=None):
                            "context":"","assessment":{"status":"context","category":"harassment","reason":""}}]}
         purpose+=(f" The selected activity types for this task are {', '.join(scope['kinds'])}. Record ISO 8601 activity dates, original permalinks and stable IDs only when visible. "
                   "Assessment statuses are flagged, context and keep. Categories are harassment, threat, identity, privacy and keywords.")
+        if scan_id:
+            example["scan_id"] = scan_id
+            purpose += " Include the exact scan_id from the example. Return scan JSON directly using Paste scan results."
+
     else:
         purpose=("Run the included skill in review-first mode. Show the signed-in account and the exact selected actions, and ask for "
-                 "confirmation in this agent session. Use only the listed items and verbs. Recheck the author's identity or the user's own interaction, "
+                 "confirmation in this agent session. After confirmation, open the same active task in Social Cleanup and select Start approved cleanup before using any platform removal control. "
+                 "If the task was canceled or replaced, stop. Use only the listed items and verbs. Recheck the author's identity or the user's own interaction, "
                  "the exact content, and the visible target control before every action. If a target cannot be identified confidently, skip it. "
                  "Reopen or refresh the relevant UI to verify the exact result. An uncertain result must stay unverified. "
-                 "Save a JSON file named "+network+"-receipt.json. Include one result per item using its provided id. "
+                 "Return the result through Activity > Paste receipt > Add receipt or use "+network+"-receipt.json. Provide one result per approved id. "
                  "Use verified, unverified, failed, skipped or stopped, and describe the visible evidence or blocker in detail. "
                  "Do not invent proof or repeat an uncertain operation.")
         data["approved_items"]=[{k:r[k] for k in ("id","source_id","kind","action","text","date","url","context")} for r in entries]
@@ -161,13 +186,13 @@ def task_prompt(network, account, scope, entries=None, task_id=None):
             f"## Output JSON example\n\n{json.dumps(example,ensure_ascii=False,indent=2)}\n\n"
             f"## {'Original published skill' if network in UPSTREAM_SKILLS else 'Included platform skill'}\n\n{instructions}")
 
-def prepare_scan_task(data):
+def prepare_scan_task(data, run=None):
     accounts,scope=validate_scan_request(data)
     selected=[{"network":a["network"],"account":a["account"].strip(),
-               "kinds":platform_scope(a["network"],scope)["kinds"]} for a in accounts]
+               "kinds":account_scope(a,scope)["kinds"]} for a in accounts]
     preflight=(
         "# Social Cleanup — Selected read-only scans\n\n"
-        "Wait for the user to say Start scan after selecting the accounts and criteria. "
+        "Wait for the user to say Start scan after selecting the accounts and criteria. If they already said it for this scope, continue automatically. "
         "Opening Social Cleanup and preparing this task leave the agent waiting. "
         "Use only visible browser or computer controls on the selected platforms and in Social Cleanup. "
         "Before reading activity, verify the signed-in profile on every selected platform. "
@@ -175,14 +200,16 @@ def prepare_scan_task(data):
         "Start reading activity after the user has signed into the requested accounts. "
         "Use the per-account scope below. Make zero changes on social platforms. "
         "If an activity category cannot be verified on screen, record a coverage gap. "
-        "Save one matching JSON scan file per selected account. "
-        "If the Social Cleanup window and file chooser are available, close the task dialog with Done, use Import scan report on each matching account card, "
-        "select Build report, and show the resulting report. Otherwise return the scan files with their account names. "
-        "Stop at the report. This task never authorizes cleanup actions.\n\n"
+        + (f"This task belongs to local scan {run}. If the user already said Start scan for these selections, proceed immediately. Reuse the same Social Cleanup tab. After reading the task, close it with Done. "
+           "For each account, supply its matching JSON through Paste scan results or the visible scan file chooser on its progress card. "
+           "Supply one final result per account, including zero-item results with coverage notes when activity is unavailable. "
+           "The combined report opens automatically once all accounts return. Stop if the run is canceled or replaced. " if run else
+           "Save one matching JSON scan file per selected account. In Social Cleanup, import the files on the account cards and select Build report. ")
+        + "Stop at the report. This task never authorizes cleanup actions.\n\n"
         "## Accounts and activity types to verify\n\n"
         + json.dumps(selected,ensure_ascii=False,indent=2)
     )
-    tasks=[task_prompt(a["network"],a["account"],scope) for a in selected]
+    tasks=[task_prompt(a["network"],a["account"],account_scope(a,scope),scan_id=run) for a in selected]
     return {"task":"\n\n---\n\n".join([preflight,*tasks]),"accounts":selected}
 
 class Workspace:
@@ -201,13 +228,14 @@ class Workspace:
             self.scope={}
             self.demo=False
             self.stop=False
+            self.scan_accounts={}
     def snapshot(self):
         with self.lock:
             return {k:getattr(self,k) for k in ("run","state","rows","coverage","receipt","demo","scope")}
     def start(self,data):
         accounts,scope=validate_scan_request(data)
         with self.lock:
-            if self.state=="scanning":raise ValueError("Wait for the current report to finish importing.")
+            self.require_available()
             self.reset()
             self.run=secrets.token_hex(12);run=self.run;self.demo=bool(data.get("demo"));self.scope=scope
             self.state="scanning"
@@ -230,6 +258,90 @@ class Workspace:
                     self.state="report"
         threading.Thread(target=work,daemon=True).start()
         return self.snapshot()
+
+    def require_available(self):
+        if self.state in ("scanning", "collecting"):
+            raise ValueError("Finish or stop the current scan first.")
+        if any(row["status"] == "running" for row in self.receipt):
+            raise ValueError("Import the results of the cleanup in progress first.")
+        if any(row["status"] == "pending" for row in self.receipt):
+            raise ValueError("Cancel or finish the pending cleanup tasks in Activity first.")
+
+    def begin_screen_scan(self, data):
+        accounts, scope = validate_scan_request(data)
+        with self.lock:
+            self.require_available()
+            run = secrets.token_hex(12)
+            task = prepare_scan_task(data, run)
+            self.reset()
+            self.run, self.scope, self.state = run, scope, "collecting"
+            self.scan_accounts = {a["network"]: a for a in task["accounts"]}
+            self.coverage = [
+                {"network": a["network"], "account": a["account"], "kinds": a["kinds"],
+                 "status": "Waiting for results", "count": 0, "notes": []}
+                for a in task["accounts"]
+            ]
+            return {"snapshot": self.snapshot(), **task}
+
+    def active_scan_task(self):
+        with self.lock:
+            if self.state != "collecting":
+                raise ValueError("There is no active screen scan.")
+            pending = {c["network"] for c in self.coverage if c["status"] == "Waiting for results"}
+            accounts = [a for a in self.scan_accounts.values() if a["network"] in pending]
+            return prepare_scan_task({"accounts": accounts, "scope": self.scope}, self.run)
+
+    def return_screen_scan(self, run, network, report):
+        with self.lock:
+            if run != self.run or self.state != "collecting":
+                raise ValueError("This screen scan has stopped or been replaced.")
+            cfg = self.scan_accounts.get(network) if isinstance(network, str) else None
+            if not cfg or not isinstance(report, dict) or report.get("format") != "social-cleanup-scan-v1":
+                raise ValueError("Choose the scan JSON for this account.")
+            if report.get("scan_id") != run:
+                raise ValueError("These results belong to a different scan. Check the current scan instructions.")
+            if (report.get("network") != network
+                    or account_key(network, report.get("account")) != account_key(network, cfg["account"])):
+                raise ValueError("The results belong to a different platform or account.")
+            coverage = next(c for c in self.coverage if c["network"] == network)
+            if coverage["status"] != "Waiting for results":
+                raise ValueError("This account already returned its scan results.")
+            items, notes = report.get("items"), report.get("coverage")
+            if not isinstance(items, list) or len(items) > MAX_ROWS:
+                raise ValueError(f"Return up to {MAX_ROWS} items for this account.")
+            if not isinstance(notes, list) or not notes or any(not isinstance(note, str) or not note.strip() for note in notes):
+                raise ValueError("Include coverage notes for this account, even when zero items were found.")
+            if any(not isinstance(item, dict) or
+                   ("account" in item and account_key(network, item["account"]) != account_key(network, cfg["account"]))
+                   for item in items):
+                raise ValueError("Every item must belong to the signed-in account.")
+            rows = standard_rows(report, network, cfg["account"])
+            if len(rows) != len(items):
+                raise ValueError("Every item must belong to this account and use a valid activity type.")
+            for row in rows:
+                row["source"] = "screen scan"
+            result = review_rows(cfg, self.scope, rows, [note[:12000] for note in notes])
+            self.rows.extend(result["rows"])
+            coverage.update(status="Returned", count=len(result["rows"]), notes=result["notes"])
+            if all(c["status"] == "Returned" for c in self.coverage):
+                self.finish_screen_scan()
+            return self.snapshot()
+
+    def finish_screen_scan(self):
+        self.rows.sort(key=lambda row: row["date"], reverse=True)
+        self.state = "report"
+
+    def stop_scan(self, run):
+        with self.lock:
+            if run != self.run or self.state not in ("scanning", "collecting"):
+                raise ValueError("There is no matching scan to stop.")
+            self.stop = True
+            if self.state == "collecting":
+                for coverage in self.coverage:
+                    if coverage["status"] == "Waiting for results":
+                        coverage.update(status="Stopped", notes=["No results were returned before the scan stopped."])
+                self.finish_screen_scan()
+            return self.snapshot()
     def approve(self,run,ids):
         with self.lock:
             if self.state!="report" or run!=self.run or not ids or len(ids)!=len(set(ids)):
@@ -270,15 +382,31 @@ class Workspace:
 
     def pending_tasks(self):
         with self.lock:
-            pending={row["id"] for row in self.receipt if row["status"]=="pending"}
+            pending={row["id"]:row["status"] for row in self.receipt if row["status"] in ("pending", "running")}
             tasks=[]
             for task_id,task in self.tasks.items():
                 rows=[row for row in task["rows"] if row["id"] in pending]
                 if rows:
                     network,account=task["network"],task["account"]
                     tasks.append(dict(id=task_id,network=network,account=account,count=len(rows),
+                                      running=any(pending[row["id"]] == "running" for row in rows),
                                       task=task_prompt(network,account,self.scope,rows,task_id)))
             return tasks
+
+    def change_task(self, task_id, operation):
+        with self.lock:
+            rows = [row for row in self.receipt if row["task_id"] == task_id]
+            if not task_id or not rows or any(row["status"] != "pending" for row in rows):
+                raise ValueError("This task has already started or is no longer pending.")
+            if operation not in ("begin", "cancel"):
+                raise ValueError("Choose whether to start or cancel the task.")
+            if operation == "begin":
+                for row in rows:
+                    row.update(status="running", detail="Waiting for the skill to verify and return the result.")
+            else:
+                del self.tasks[task_id]
+                self.receipt = [row for row in self.receipt if row["task_id"] != task_id]
+            return {"snapshot": self.snapshot(), "items": [row["id"] for row in rows]}
 
     def import_receipt(self,data):
         with self.lock:
@@ -288,7 +416,7 @@ class Workspace:
             task=self.tasks.get(task_id) if isinstance(task_id,str) else None
             if not task or data.get("network")!=task["network"] or data.get("account")!=task["account"]:
                 raise ValueError("This receipt does not match an approved task in the current session.")
-            pending={row["id"]:row for row in self.receipt if row["task_id"]==task_id and row["status"]=="pending"}
+            pending={row["id"]:row for row in self.receipt if row["task_id"]==task_id and row["status"]=="running"}
             results=data.get("results")
             if not isinstance(results,list) or not results:
                 raise ValueError("The skill receipt has no results.")

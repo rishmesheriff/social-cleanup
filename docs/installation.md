@@ -39,7 +39,7 @@ The desktop app builds the report and prepares approval tasks. The agent uses th
 
 ## Use the launcher skill in Codex
 
-Install the [Social Cleanup skill folder](../skills/social-cleanup/) in your Codex skills directory. You can copy the social-cleanup folder from the source ZIP to your personal .codex/skills directory. If you set a custom CODEX_HOME, use its skills directory.
+Download the [launcher skill ZIP](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Skill.zip). Extract its social-cleanup folder into your Codex skills directory. The installed file should be .codex/skills/social-cleanup/SKILL.md. Replace the previous launcher when upgrading and start a fresh Codex chat. Keep the executable in Downloads or open it before using the skill. Install both v0.6 components for the guided flow.
 
 In Codex, say **Use Social Cleanup** or invoke the social-cleanup skill by name. Codex opens the app so you can choose the accounts and activity on screen. Say **Start scan** after you finish selecting. Codex waits for that instruction, checks the signed-in accounts, runs the read-only tasks through the browser and shows the combined report. Use the approval screen to choose any later changes.
 

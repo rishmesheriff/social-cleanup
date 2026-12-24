@@ -24,6 +24,9 @@ function go(next){page=next;document.querySelectorAll(".nav").forEach(b=>b.class
 function download(name,data,type="application/json"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function clearSelection(){selection.clear();approval=null}
 function selectedAccounts(){return Object.values(accounts).filter(a=>a.selected)}
+function scanAccount(a){
+  return {network:a.network,account:a.account.trim(),...(a.kinds?{kinds:a.kinds}:{})};
+}
 function render(){
   if(page==="setup")return setup();
   if(page==="report")return report();
@@ -33,15 +36,21 @@ function render(){
 }
 function setup(){
   const selected=selectedAccounts(),ready=selected.length>0&&selected.every(a=>a.files.length);
-  main.innerHTML=header("Choose what to scan","Pick your accounts and activity, then tell your agent “Start scan.”",btn("Try demo","secondary","demo")+btn("Prepare scan task","primary","run-scan",selected.length?"":"disabled"))+
+  if(snapshot.state==="collecting")return screenProgress();
+  const scanButton=btn("Start scan","primary","guided-scan",selected.length?"":"disabled");
+  main.innerHTML=header("Choose what to scan","Pick your accounts and activity, then tell Codex “Start scan.”",btn("Try demo","secondary","demo")+scanButton)+
   '<div class="trust-banner"><span class="trust-icon">✓</span><div><strong>Sign in before scanning a real account</strong><span>Sign into each selected platform in the browser profile your agent controls. Switch to the exact account or channel you want to scan. The demo works without signing in.</span></div></div>'+
   '<div class="setup-grid"><section class="panel"><div class="panel-title"><h2>Accounts</h2><span class="muted">'+selected.length+' of '+catalog.length+' selected</span></div><div class="accounts">'+catalog.map(c=>{
     const a=accounts[c.id];
-    return '<article class="account '+(a.selected?"chosen":"")+'"><label class="account-head"><input type="checkbox" data-account="'+c.id+'" '+(a.selected?"checked":"")+'>'+mark(c.id)+'<span class="grow"><strong>'+E(c.name)+'</strong><small>'+E(c.types)+'</small></span><span class="pill teal">Cleanup skill</span></label>'+
+    const kinds=a.kinds??scope.kinds;
+    return '<article class="account '+(a.selected?"chosen":"")+'"><label class="account-head"><input type="checkbox" data-account="'+c.id+'" '+(a.selected?"checked":"")+'>'+mark(c.id)+'<span class="grow"><strong>'+E(c.name)+'</strong><small>'+E(c.types)+'</small></span></label>'+
     (a.selected?'<div class="account-fields"><label>Account handle or channel name<input data-field="account" data-net="'+c.id+'" placeholder="'+(c.id==="reddit"?"u/youraccount":"@youraccount")+'" value="'+E(a.account)+'"></label>'+
-    '<div class="field-actions">'+btn("Open scan task","secondary","skill",'data-net="'+c.id+'"')+'<a class="text-link" href="'+E(c.url)+'" target="_blank" rel="noreferrer">Open '+E(c.name)+'</a></div>'+(c.hint?'<p class="hint">'+E(c.hint)+'</p>':"")+
-    '<label class="file-box"><strong>'+(a.files.length?E(a.files.map(f=>f.name).join(", ")):"Import scan report")+'</strong><small>Choose the JSON report from your agent or local activity files.</small><input type="file" data-upload="'+c.id+'" multiple accept=".zip,.json,.js,.csv"></label></div>':"")+'</article>';
-  }).join("")+'</div></section><section class="panel scope"><div class="panel-title"><h2>Scan scope</h2></div><fieldset><legend>Activity types</legend>'+Object.entries(kindNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="kinds" value="'+k+'" '+(scope.kinds.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'</fieldset><fieldset><legend>Date range</legend><div class="date-grid"><label>From<input type="date" data-scope="start" value="'+E(scope.start)+'"></label><label>To<input type="date" data-scope="end" value="'+E(scope.end)+'"></label></div><p class="hint">Leave blank for all accessible dates.</p></fieldset><fieldset><legend>Look for</legend>'+Object.entries(reasonNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="reasons" value="'+k+'" '+(scope.reasons.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'<input data-scope="keywords" placeholder="Comma-separated words" value="'+E(scope.keywords)+'" '+(!scope.reasons.includes("keywords")?"hidden":"")+'></fieldset><div class="scope-end"><p class="hint">'+(ready?"Scan files are ready to review.":"Import a scan file for each selected account to build the report.")+'</p>'+btn("Build report",ready?"primary wide":"secondary wide","start",ready?"":"disabled")+'</div></section></div>';
+    '<fieldset class="account-kinds"><legend>'+E(c.name)+' activity</legend>'+c.kinds.map(k=>'<label><input type="checkbox" data-account-kind="'+c.id+'" value="'+k+'" '+(kinds.includes(k)?"checked":"")+'>'+E(kindNames[k])+'</label>').join("")+
+    (a.kinds?btn("Use shared activity types","text-button","shared-kinds",'data-net="'+c.id+'"'):"")+'</fieldset>'+
+    '<div class="field-actions"><a class="text-link" href="'+E(c.url)+'" target="_blank" rel="noreferrer">Open '+E(c.name)+'</a></div>'+(c.hint?'<p class="hint">'+E(c.hint)+'</p>':"")+
+    '<details class="advanced" '+(a.files.length?"open":"")+'><summary>Manual scan or file import</summary><div class="field-actions">'+btn("Open scan task","secondary","skill",'data-net="'+c.id+'"')+'</div>'+
+    '<label class="file-box"><strong>'+(a.files.length?E(a.files.map(f=>f.name).join(", ")):"Import scan report")+'</strong><small>Choose the JSON report from your agent or local activity files.</small><input type="file" data-upload="'+c.id+'" multiple accept=".zip,.json,.js,.csv"></label></details></div>':"")+'</article>';
+  }).join("")+'</div></section><section class="panel scope"><div class="panel-title"><h2>Scan scope</h2></div><fieldset><legend>Shared activity types</legend><p class="hint">Customize the checked types on any account card.</p>'+Object.entries(kindNames).filter(([k])=>catalog.some(c=>c.kinds.includes(k))).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="kinds" value="'+k+'" '+(scope.kinds.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'</fieldset><fieldset><legend>Date range</legend><div class="date-grid"><label>From<input type="date" data-scope="start" value="'+E(scope.start)+'"></label><label>To<input type="date" data-scope="end" value="'+E(scope.end)+'"></label></div><p class="hint">Leave blank for all accessible dates.</p></fieldset><fieldset><legend>Look for</legend>'+Object.entries(reasonNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="reasons" value="'+k+'" '+(scope.reasons.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'<input data-scope="keywords" placeholder="Comma-separated words" value="'+E(scope.keywords)+'" '+(!scope.reasons.includes("keywords")?"hidden":"")+'></fieldset><div class="scope-end">'+(ready?btn("Build report","primary wide","start"):'<p class="hint">Your agent returns results here. The report opens when each selected account is ready.</p>')+'</div></section></div>';
 }
 async function fileLoad(input){
   const a=accounts[input.dataset.upload];a.files=[];
@@ -58,6 +67,32 @@ function loading(){
   snapshot.coverage.map(c=>'<div class="progress-row">'+mark(c.network)+'<span class="grow"><strong>'+E(meta(c.network).name)+'</strong><small>'+E(c.account)+'</small></span><span>'+c.count+' items</span><span class="pill">'+E(c.status)+'</span></div>').join("")+
   '<div class="action-strip">'+btn("Stop remaining imports","secondary","stop")+'</div></div>';
 }
+function screenProgress(){
+  const finished=snapshot.coverage.filter(c=>c.status==="Returned").length;
+  main.innerHTML=header("Read-only scan",finished+" of "+snapshot.coverage.length+" accounts returned results.",
+    btn("Open scan instructions","secondary","scan-instructions"))+
+    '<div class="trust-banner"><div><strong>Your scan is read-only</strong><span>Say “Start scan” in Codex if you opened this page yourself. The agent checks each active profile and returns the findings here.</span></div></div>'+
+    '<section class="panel progress-panel" aria-label="Scan progress">'+snapshot.coverage.map(c=>{
+      const waiting=c.status!=="Returned";
+      return '<article class="progress-row screen-progress">'+mark(c.network)+
+        '<div class="grow"><h2>'+E(meta(c.network).name)+'</h2><small>'+E(c.account)+'</small><p class="hint">'+E(c.kinds.map(k=>kindNames[k]).join(", "))+'</p></div>'+
+        '<span class="pill">'+E(waiting?"Waiting for results":c.count+" reviewed")+'</span>'+
+        (waiting?'<div class="field-actions">'+btn("Paste scan results","secondary","paste-scan",'data-net="'+E(c.network)+'"')+
+          '<label class="scan-upload">Import scan file<input type="file" data-live-scan="'+E(c.network)+'" accept=".json"></label></div>':"")+
+        '</article>';
+    }).join("")+'</section><div class="action-strip">'+btn("Stop and show results","secondary","stop")+'</div>';
+}
+function showScanInstructions(task){
+  showTask("Scan instructions","social-cleanup-scan-task.md",task.task,null,null,task.accounts);
+}
+async function returnScan(network, run, raw){
+  if(new Blob([raw]).size>40*1024*1024)throw new Error("Choose scan results smaller than 40 MB.");
+  let report;
+  try{report=JSON.parse(raw.replace(/^\uFEFF/,""))}
+  catch{throw new Error("Paste the complete JSON for the selected account.")}
+  snapshot=await api("return-screen-scan",{run,network,report});
+  go("report");
+}
 function rowList(){
   return snapshot.rows.filter(r=>(filter==="all"||r.state===filter)&&(networkFilter==="all"||r.network===networkFilter)&&(!month||r.date.startsWith(month))&&(!query||(r.text+" "+r.context+" "+r.account+" "+r.label).toLowerCase().includes(query.toLowerCase())));
 }
@@ -70,6 +105,7 @@ function saveHTML(){
 }
 function report(){
   if(snapshot.state==="scanning")return loading();
+  if(snapshot.state==="collecting")return screenProgress();
   if(snapshot.state==="idle")return empty("Your reports","Import a skill scan to create your first report.","Set up a scan","new");
   const counts={flagged:0,context:0,keep:0};
   snapshot.rows.forEach(r=>counts[r.state]++);
@@ -89,8 +125,9 @@ function report(){
   '<footer class="selection-footer"><div><strong>'+selected.length+' selected</strong><span>'+E(Object.entries(countsByAction).map(([a,n])=>n+" "+a.toLowerCase()).join(", "))+(hidden?" · "+hidden+" hidden by filters":"")+'</span></div><div class="footer-actions">'+(selected.length?btn("Clear","text-button","clear"):"")+btn(selected.length?"Review "+selected.length+" action"+(selected.length===1?"":"s"):"Save report","primary",selected.length?"review":"export")+'</div></footer>';
 }
 function inspector(r){
-  const active=selection.has(r.id);
-  return '<div class="inspector-title">'+mark(r.network)+'<div><h2>'+E(meta(r.network).name)+" "+E(r.kind)+'</h2><p>'+E(r.account)+'</p></div></div><span class="pill '+r.state+'">'+E(tags(r.state))+'</span><blockquote>'+E(r.text||"No content text supplied")+'</blockquote><h3>Context</h3><div class="context">'+E(r.context||"No surrounding conversation supplied. Open the original for context.")+'</div><h3>Why it was flagged</h3><p class="explanation">'+E(r.reason)+'</p>'+(r.url?'<a class="text-link" href="'+E(r.url)+'" target="_blank" rel="noreferrer">↗ Open original</a>':'<p class="hint">No exact source link supplied.</p>')+'<hr><h3>Decision</h3><label class="checkline decision"><input type="checkbox" data-row="'+r.id+'" '+(active?"checked":"")+' '+(!selectable(r)?"disabled":"")+'>'+E(r.action)+'</label><p class="hint">'+ (r.source==="demo"?"Demo action":r.actionable?"Uses the platform skill and visible browser controls.":"An exact link or source ID is needed to prepare a cleanup task.")+'</p>';
+  const active=selection.has(r.id), result=outcome(r.id);
+  const edit=result?.status==="pending"?btn("Edit pending selection","secondary","edit-task",'data-id="'+E(result.task_id)+'"'):"";
+  return '<div class="inspector-title">'+mark(r.network)+'<div><h2>'+E(meta(r.network).name)+" "+E(r.kind)+'</h2><p>'+E(r.account)+'</p></div></div><span class="pill '+r.state+'">'+E(tags(r.state))+'</span><blockquote>'+E(r.text||"No content text supplied")+'</blockquote><h3>Context</h3><div class="context">'+E(r.context||"No surrounding conversation supplied. Open the original for context.")+'</div><h3>Why it was flagged</h3><p class="explanation">'+E(r.reason)+'</p>'+(r.url?'<a class="text-link" href="'+E(r.url)+'" target="_blank" rel="noreferrer">↗ Open original</a>':'<p class="hint">No exact source link supplied.</p>')+'<hr><h3>Decision</h3><label class="checkline decision"><input type="checkbox" data-row="'+r.id+'" '+(active?"checked":"")+' '+(!selectable(r)?"disabled":"")+'>'+E(r.action)+'</label>'+edit+'<p class="hint">'+ (r.source==="demo"?"Demo action":r.actionable?"Uses the platform skill and visible browser controls.":"An exact link or source ID is needed to prepare a cleanup task.")+'</p>';
 }
 function timeline(){
   const bins={};
@@ -108,16 +145,23 @@ function confirmPage(){
 }
 async function activity(){
   if(snapshot.state==="scanning")return loading();
+  if(snapshot.state==="collecting")return screenProgress();
   if(!snapshot.receipt.length)return empty("Activity","Approved tasks and results appear here.","Review report","report");
   const counts={};snapshot.receipt.forEach(r=>counts[r.status]=(counts[r.status]||0)+1);
   main.innerHTML=header("Action results",Object.entries(counts).map(([s,n])=>n+" "+s).join(" · "),btn("Export receipt","secondary","receipt"))+
   '<div class="panel receipt-list">'+snapshot.receipt.map(r=>'<article class="receipt-row '+E(r.status)+'">'+mark(r.network)+'<div class="grow"><strong>'+E(r.account)+'</strong><small>'+E(r.action)+'</small></div><div><strong>'+E(r.source==="skill receipt"?r.status+" · from skill":r.status==="pending"?"Awaiting skill":r.status)+'</strong><p>'+E(r.detail)+'</p></div></article>').join("")+'</div>'+
-  (!snapshot.demo?'<div class="panel next-task"><h2>Run your approved cleanup tasks</h2><p>Open a task in a browser-capable agent. The skill will ask you to confirm the exact account and items before clicking any removal controls. Import the resulting JSON receipt to record what the agent verified on screen.</p><div id="pending-tasks"></div><label class="file-box"><strong>Import skill receipt</strong><input type="file" accept=".json" data-receipt></label></div>':"")+
+  (!snapshot.demo&&(counts.pending||counts.running)?'<div class="panel next-task"><h2>Approved actions</h2><p>Edit or cancel a pending task before it starts. Your agent will verify the account and ask you to confirm the exact changes before acting.</p><div id="pending-tasks"></div>'+
+    (counts.running?btn("Paste receipt","secondary","paste-receipt")+'<label class="file-box"><strong>Import skill receipt</strong><input type="file" accept=".json" data-receipt></label>':"")+'</div>':"")+
   '<div class="field-actions">'+btn("Back to report","secondary","report")+'</div>';
-  if(!snapshot.demo&&counts.pending){
+  if(!snapshot.demo&&(counts.pending||counts.running)){
     try{
       const tasks=await api("tasks"), container=document.querySelector("#pending-tasks");
-      if(page==="activity"&&container)container.innerHTML=tasks.map(t=>'<div class="progress-row">'+mark(t.network)+'<div class="grow"><strong>'+E(meta(t.network).name)+'</strong><small>'+E(t.account)+' · '+t.count+' pending</small></div>'+btn("Open cleanup task","secondary","task",'data-id="'+E(t.id)+'"')+'</div>').join("");
+      if(page==="activity"&&container)container.innerHTML=tasks.map(t=>{
+        const attr='data-id="'+E(t.id)+'"';
+        return '<div class="progress-row screen-progress">'+mark(t.network)+'<div class="grow"><strong>'+E(meta(t.network).name)+'</strong><small>'+E(t.account)+' · '+t.count+(t.running?' awaiting verification':' pending')+'</small></div>'+
+          '<div class="field-actions">'+btn(t.running?"View task details":"Open cleanup task","secondary","task",attr)+
+          (t.running?"":btn("Edit selection","text-button","edit-task",attr)+btn("Cancel task","text-button","cancel-task",attr))+'</div></div>';
+      }).join("");
     }catch(e){notice(e.message)}
   }
 }
@@ -129,7 +173,7 @@ async function start(demo){
   if(busy)return;
   busy=true;
   try{
-    const chosen=demo?catalog.map(c=>({network:c.id,account:{instagram:"@river.demo",youtube:"@RiverStudio",x:"@river_demo",reddit:"u/river_demo",tiktok:"@river.clips",facebook:"river.demo",linkedin:"river-demo",threads:"@river.demo"}[c.id]})):Object.values(accounts).filter(a=>a.selected).map(({network,account,files})=>({network,account:account.trim(),files}));
+    const chosen=demo?catalog.map(c=>({network:c.id,account:{instagram:"@river.demo",youtube:"@RiverStudio",x:"@river_demo",reddit:"u/river_demo",tiktok:"@river.clips",facebook:"river.demo",linkedin:"river-demo",threads:"@river.demo"}[c.id]})):selectedAccounts().map(a=>({...scanAccount(a),files:a.files}));
     if(!demo&&chosen.some(a=>!a.files.length))throw new Error("Import a report for each selected account first.");
     const scanScope=demo?{kinds:["comment","post","like","video","repost"],reasons:["harassment","threat","identity"],start:"",end:"",keywords:""}:{...scope};
     snapshot=await api("scan",{accounts:chosen,scope:scanScope,demo});
@@ -145,23 +189,28 @@ function watch(){
     }catch(e){clearInterval(poll);notice(e.message)}
   },600);
 }
-function showTask(title,filename,task,network,account,targets=[]){
+function showTask(title,filename,task,network,account,targets=[],cleanup=null){
   skillTask={filename,task};
   document.querySelector("#skill-task")?.remove();
   const signIn=targets.length
     ?'<p><strong>Sign into every selected account</strong> in the browser profile your agent controls. The agent checks access before reading activity.</p><ul class="scan-targets">'+targets.map(t=>'<li><strong>'+E(meta(t.network).name)+' · '+E(t.account)+'</strong><span>'+E(t.kinds.map(k=>kindNames[k]).join(", "))+'</span></li>').join("")+'</ul>'
     :'<p><strong>Before you run this task, sign into '+E(meta(network).name)+' as '+E(account)+'</strong> in the browser profile your agent controls.</p>';
-  const handoff=targets.length?"Give this task to your browser-capable agent. Say “Start scan” when your selections are final. Import the resulting JSON files here to build the report.":"Copy these instructions into the agent or download and attach the task.";
-  main.insertAdjacentHTML("beforeend",'<dialog id="skill-task"><h2>'+E(title)+'</h2>'+signIn+'<p>'+E(handoff)+'</p><textarea readonly rows="'+(targets.length?6:13)+'" aria-label="Cleanup skill instructions">'+E(task)+'</textarea><div class="field-actions">'+btn("Copy instructions","primary","copy-task")+btn("Download task","secondary","download-task")+btn("Done","secondary","close-task")+'</div></dialog>');
+  const handoff=targets.length?"After you say “Start scan” in Codex, your agent checks these accounts and returns the results here automatically.":cleanup?(cleanup.running?"Cleanup started. Verify the current state and return a receipt before retrying any action.":"Confirm these exact changes with your agent before starting cleanup."):"Copy the task to your browser-capable agent or attach the downloaded instructions.";
+  const begin=cleanup&&!cleanup.running?btn("Start approved cleanup","danger","begin-task",'data-id="'+E(cleanup.id)+'"'):"";
+  main.insertAdjacentHTML("beforeend",'<dialog id="skill-task"><h2>'+E(title)+'</h2>'+signIn+'<p>'+E(handoff)+'</p><textarea readonly rows="'+(targets.length?6:13)+'" aria-label="Cleanup skill instructions">'+E(task)+'</textarea><div class="field-actions">'+btn("Copy instructions","primary","copy-task")+btn("Download task","secondary","download-task")+btn("Done","secondary","close-task")+begin+'</div></dialog>');
   document.querySelector("#skill-task").showModal();
+}
+async function recordReceipt(raw){
+  if(new Blob([raw]).size>2*1024*1024)throw new Error("Choose a receipt smaller than 2 MB.");
+  snapshot=await api("receipt",JSON.parse(raw.replace(/^\uFEFF/,"")));
+  await activity();
 }
 async function loadReceipt(input){
   const file=input.files[0];
   if(!file)return;
   try{
     if(file.size>2*1024*1024)throw new Error("Choose a receipt smaller than 2 MB.");
-    snapshot=await api("receipt",JSON.parse(await file.text()));
-    activity();
+    await recordReceipt(await file.text());
     notice("Skill receipt imported.");
   }catch(e){notice(e.message)}finally{input.value=""}
 }
@@ -169,12 +218,46 @@ async function action(name,el){
   try{
     switch(name){
       case "demo":return start(true);
-      case "run-scan":{
-        const selected=selectedAccounts().map(a=>({network:a.network,account:a.account.trim()}));
-        const result=await api("run-scan-task",{accounts:selected,scope});
-        showTask("Prepare a read-only scan","social-cleanup-scan-task.md",result.task,null,null,result.accounts);
+      case "guided-scan":{
+        if(busy)return;
+        busy=true;
+        try{
+          const result=await api("start-screen-scan",{accounts:selectedAccounts().map(scanAccount),scope});
+          snapshot=result.snapshot;
+          clearSelection();filter="flagged";month="";query="";networkFilter="all";offset=0;inspected="";
+          go("report");
+          showScanInstructions(result);
+        }finally{busy=false}
         return;
       }
+      case "scan-instructions":return showScanInstructions(await api("active-scan"));
+      case "paste-receipt":
+      case "paste-scan":{
+        document.querySelector("#return-scan")?.remove();
+        const receipt=name==="paste-receipt";
+        const title=receipt?"Cleanup receipt":meta(el.dataset.net).name+" scan results";
+        const attr=receipt?"":'data-net="'+E(el.dataset.net)+'" data-run="'+E(snapshot.run)+'"';
+        main.insertAdjacentHTML("beforeend",'<dialog id="return-scan"><h2>'+E(title)+'</h2>'+
+          '<label for="scan-json">'+(receipt?"Receipt JSON":"Scan JSON")+'</label><textarea id="scan-json" rows="8"></textarea>'+
+          '<p role="alert"></p><div class="field-actions">'+btn(receipt?"Add receipt":"Add scan results","primary",receipt?"submit-receipt":"submit-scan",attr)+btn("Cancel","secondary","close-scan-return")+'</div></dialog>');
+        document.querySelector("#return-scan").showModal();
+        return;
+      }
+      case "submit-receipt":
+      case "submit-scan":
+        try{
+          const raw=document.querySelector("#scan-json").value;
+          if(name==="submit-receipt")await recordReceipt(raw);
+          else await returnScan(el.dataset.net,el.dataset.run,raw);
+        }
+        catch(error){document.querySelector("#return-scan [role=alert]").textContent=error.message}
+        return;
+      case "close-scan-return":
+        document.querySelector("#return-scan").remove();
+        return;
+      case "shared-kinds":
+        delete accounts[el.dataset.net].kinds;
+        return setup();
       case "start":return start(false);
       case "new":return go("setup");
       case "report":return go("report");
@@ -192,19 +275,39 @@ async function action(name,el){
       case "confirm":
         if(busy)return;busy=true;
         try{snapshot=await api("confirm",{handle:approval.handle});clearSelection();go("activity")}finally{busy=false}return;
-      case "stop":await api("stop",{});notice("Stopping remaining work. In-flight requests may still finish.");return;
+      case "stop":snapshot=await api("stop",{run:snapshot.run});return go("report");
       case "export":saveHTML();notice("HTML report saved. It may contain personal content.");return;
       case "export-json":download("social-cleanup-report.json",JSON.stringify({format:"social-cleanup-report-v1",demo:snapshot.demo,coverage:snapshot.coverage,items:snapshot.rows},null,2));notice("JSON report saved. It may contain personal content.");return;
       case "receipt":download("social-cleanup-receipt.json",JSON.stringify(snapshot.receipt,null,2));return;
-      case "task":{const tasks=await api("tasks");const t=tasks.find(t=>t.id===el.dataset.id);if(t)showTask("Approved cleanup task",t.network+"-approved-cleanup.md",t.task,t.network,t.account);return}
-      case "skill":{const a=accounts[el.dataset.net];if(!a.account.trim())return notice("Enter the account handle first.");const d=await api("skill",{network:a.network,account:a.account.trim(),scope});showTask("Read-only scan task",a.network+"-scan-task.md",d.task,a.network,a.account.trim());return}
+      case "task":{const tasks=await api("tasks");const t=tasks.find(t=>t.id===el.dataset.id);if(t)showTask("Approved cleanup task",t.network+"-approved-cleanup.md",t.task,t.network,t.account,[],t);return}
+      case "begin-task":{
+        const result=await api("begin-cleanup",{id:el.dataset.id});
+        snapshot=result.snapshot;
+        skillTask=null;
+        go("activity");
+        return;
+      }
+      case "edit-task":
+      case "cancel-task":{
+        const result=await api("cancel-cleanup",{id:el.dataset.id});
+        snapshot=result.snapshot;
+        if(name==="edit-task"){
+          approval=null;result.items.forEach(id=>selection.add(id));
+          filter="all";networkFilter="all";query="";month="";
+          inspected=result.items[0];
+          offset=Math.floor(snapshot.rows.findIndex(r=>r.id===inspected)/40)*40;
+          return go("report");
+        }
+        return go("activity");
+      }
+      case "skill":{const a=accounts[el.dataset.net];if(!a.account.trim())return notice("Enter the account handle first.");const d=await api("skill",{network:a.network,account:a.account.trim(),scope:a.kinds?{...scope,kinds:a.kinds}:scope});showTask("Read-only scan task",a.network+"-scan-task.md",d.task,a.network,a.account.trim());return}
       case "copy-task":await navigator.clipboard.writeText(skillTask.task);notice("Instructions copied.");return;
       case "download-task":download(skillTask.filename,skillTask.task,"text/markdown");return;
       case "close-task":{const d=document.querySelector("#skill-task");d.close();d.remove();skillTask=null;return}
       case "coverage":
         main.insertAdjacentHTML("beforeend",'<dialog id="coverage"><h2>Scan coverage</h2>'+snapshot.coverage.map(c=>'<section><h3>'+E(meta(c.network).name)+' · '+c.count+' reviewed</h3>'+c.notes.map(t=>'<p>'+E(t)+'</p>').join("")+'</section>').join("")+btn("Done","primary","close-dialog")+'</dialog>');document.querySelector("#coverage").showModal();return;
       case "close-dialog":{const d=document.querySelector("#coverage");d.close();d.remove();return}
-      case "reset":if(confirm("Clear the local report, selections and task receipts?")){snapshot=await api("reset",{});clearSelection();for(const a of Object.values(accounts)){a.files=[];a.selected=false;a.account=""}go("setup")}return;
+      case "reset":if(confirm("Clear the local report, selections and task receipts?")){snapshot=await api("reset",{});clearSelection();for(const a of Object.values(accounts)){a.files=[];delete a.kinds;a.selected=false;a.account=""}go("setup")}return;
       case "exit":await api("exit",{});main.innerHTML="<div class='empty'><h1>Workspace closed</h1><p>You can close this tab.</p></div>";return;
     }
   }catch(e){notice(e.message)}
@@ -221,8 +324,19 @@ document.addEventListener("click",e=>{
 document.addEventListener("change",e=>{
  const t=e.target;
  if(t.dataset.account){accounts[t.dataset.account].selected=t.checked;setup()}
+ else if(t.dataset.accountKind){
+   const a=accounts[t.dataset.accountKind], supported=meta(a.network).kinds;
+   const chosen=(a.kinds??scope.kinds).filter(k=>supported.includes(k)&&k!==t.value);
+   a.kinds=t.checked?[...chosen,t.value]:chosen;
+   setup();
+ }
  else if(t.dataset.field)accounts[t.dataset.net][t.dataset.field]=t.value;
  else if(t.dataset.upload){fileLoad(t).catch(e=>notice(e.message))}
+ else if(t.dataset.liveScan&&t.files[0]){
+   const file=t.files[0],run=snapshot.run,network=t.dataset.liveScan;
+   if(file.size>40*1024*1024){t.value="";return notice("Choose scan results smaller than 40 MB.");}
+   file.text().then(raw=>returnScan(network,run,raw)).catch(e=>{t.value="";notice(e.message)});
+ }
  else if(t.hasAttribute("data-receipt")){loadReceipt(t)}
  else if(t.dataset.scope){const k=t.dataset.scope;if(t.type==="checkbox"){scope[k]=t.checked?[...scope[k],t.value]:scope[k].filter(v=>v!==t.value);setup()}else scope[k]=t.value}
  else if(t.dataset.row){if(t.checked)selection.add(t.dataset.row);else selection.delete(t.dataset.row);inspected=t.dataset.row;report()}
@@ -234,4 +348,4 @@ document.addEventListener("input",e=>{
  if(t.dataset.scope&&t.type!=="checkbox")scope[t.dataset.scope]=t.value;
  if(t.hasAttribute("data-query")){query=t.value;offset=0;const pos=t.selectionStart;report();const input=document.querySelector("[data-query]");input.focus();input.setSelectionRange(pos,pos)}
 });
-(async()=>{try{catalog=await api("catalog");for(const c of catalog)accounts[c.id]={network:c.id,selected:false,account:"",files:[]};snapshot=await api("state");render();if(snapshot.state==="scanning")watch()}catch(e){main.innerHTML="<div class='empty'><h1>Open Social Cleanup</h1><p>"+E(e.message)+"</p><p>Use the full launcher URL shown in the application window.</p></div>"}})();
+(async()=>{try{catalog=await api("catalog");for(const c of catalog)accounts[c.id]={network:c.id,selected:false,account:"",files:[]};snapshot=await api("state");go(snapshot.state==="idle"?"setup":"report");if(snapshot.state==="scanning")watch()}catch(e){main.innerHTML="<div class='empty'><h1>Open Social Cleanup</h1><p>"+E(e.message)+"</p><p>Use the full launcher URL shown in the application window.</p></div>"}})();

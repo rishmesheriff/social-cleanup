@@ -2,19 +2,19 @@
 
 Review your own social activity in one local workspace. Scan with a browser-capable agent, inspect the findings across accounts, and choose individual actions when you’re ready.
 
-[**Download for Windows**](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Windows.exe) · [Installation](docs/installation.md) · [Illustrated user guide](docs/user-guide.md) · [Releases](https://github.com/rishmesheriff/social-cleanup/releases)
+[**Download for Windows**](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Windows.exe) · [Download the Codex skill](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Skill.zip) · [Installation](docs/installation.md) · [Illustrated user guide](docs/user-guide.md) · [Releases](https://github.com/rishmesheriff/social-cleanup/releases)
 
 ![Social Cleanup split inbox. The demo lists findings beside the selected item’s text, context, and proposed action.](docs/inbox.png)
 
-## Quick start
+## Quick start with v0.6.0
 
 If you use Codex, the [Social Cleanup launcher skill](skills/social-cleanup/SKILL.md) opens the app when you say **Use Social Cleanup**. Select your accounts and criteria on screen, then say **Start scan**. The skill waits for that instruction, runs the selected read-only scan and brings back the report. See [installing the Codex skill](docs/installation.md#use-the-launcher-skill-in-codex).
 
 1. **Install and explore.** Download and open SocialCleanup-Windows.exe. Choose **Try demo** to explore the inbox, timeline, and approval screens with fictional data.
 2. **Sign in for a real scan.** In the browser profile your agent controls, sign into each platform you want to scan. Switch to the exact profile or channel you want to review.
-3. **Choose what to scan.** Enter the account handles and select activity types, dates and reasons. In Codex, say **Start scan** when your selection is ready. If you are handing the task off manually, choose **Prepare scan task**, share it with your browser-capable agent and say **Start scan**. The agent verifies each selected account before reading activity.
-4. **Build and review the report.** Import each account’s JSON scan file and choose **Build report**. Review the findings in **Inbox** or **Timeline**, check **Scan coverage**, and save a copy if you want to keep it.
-5. **Approve and verify individual actions.** Select the items you want to change, choose **Review actions** and **Prepare approved tasks**, then run each task in your agent. Confirm the exact changes there and import the JSON receipt under **Activity**.
+3. **Start a read-only scan.** Pick shared activity types or change them on each account card. Set dates and review criteria, then say **Start scan** in Codex. The [v0.6 launcher skill](skills/social-cleanup/SKILL.md) reads the selection on screen, verifies each signed-in identity and runs the included platform skills.
+4. **Review the combined report.** The agent returns each account’s results directly to the workspace. The report opens automatically. Use **Scan coverage** to check gaps and **Open original** to inspect a finding. For saved files, expand **Manual scan or file import** on setup.
+5. **Choose individual changes.** Check items, choose **Review actions**, then **Prepare approved tasks**. You can edit or cancel pending tasks in **Activity**. Your agent asks you to confirm the exact changes before starting each cleanup and returns the results on screen.
 
 > [!IMPORTANT]
 > A scan is read-only, and every new report starts with zero actions selected. For live account work, bring a browser-capable agent that can use your signed-in browser. The desktop app prepares tasks and collects results. The agent uses visible platform controls, so social platform API keys and credits are unnecessary. The demo runs offline without signing in.
@@ -39,7 +39,7 @@ Coverage depends on the account, available history and what the platform shows o
 | Screen | What it shows |
 | --- | --- |
 | [Scan setup](docs/setup.png) | Choose accounts, dates, activity types and review criteria. |
-| [Prepare scan task](docs/scan-task.png) | Confirm the selected accounts and activity types, then copy the task for your agent. |
+| [Scan instructions](docs/scan-task.png) | Verify the selected accounts and the read-only scope for the agent. |
 | [Timeline](docs/timeline.png) | Narrow your report to a month while keeping your selection. |
 | [Approval](docs/approval.png) | Check the exact account, item and action before preparing a task. |
 | [Activity and receipts](docs/activity.png) | See which outcomes were verified and which need follow-up. |

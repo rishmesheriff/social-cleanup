@@ -51,6 +51,11 @@ class Handler(BaseHTTPRequestHandler):
         if path=="/api/catalog":return self.send(list(CATALOG.values()))
         if path=="/api/state":return self.send(self.server.workspace.snapshot())
         if path=="/api/tasks":return self.send(self.server.workspace.pending_tasks())
+        if path=="/api/active-scan":
+            try:
+                return self.send(self.server.workspace.active_scan_task())
+            except ValueError as exc:
+                return self.send({"error":str(exc)},400)
         return self.send({"error":"Not found"},404)
     def do_POST(self):
         if not self.authorized() or self.headers.get("Origin") not in (None,self.server.address):
@@ -62,11 +67,15 @@ class Handler(BaseHTTPRequestHandler):
             w=self.server.workspace
             if self.path=="/api/scan":result=w.start(data)
             elif self.path=="/api/run-scan-task":result=prepare_scan_task(data)
+            elif self.path=="/api/start-screen-scan":result=w.begin_screen_scan(data)
+            elif self.path=="/api/return-screen-scan":result=w.return_screen_scan(data["run"],data["network"],data["report"])
             elif self.path=="/api/approval":result=w.approve(data["run"],data["ids"])
             elif self.path=="/api/confirm":result=w.confirm(data["handle"])
+            elif self.path=="/api/begin-cleanup":result=w.change_task(data["id"],"begin")
+            elif self.path=="/api/cancel-cleanup":result=w.change_task(data["id"],"cancel")
             elif self.path=="/api/receipt":result=w.import_receipt(data)
             elif self.path=="/api/stop":
-                w.stop=True;result=w.snapshot()
+                result=w.stop_scan(data["run"])
             elif self.path=="/api/reset":
                 w.reset();result=w.snapshot()
             elif self.path=="/api/skill":
@@ -89,7 +98,7 @@ def main():
     args=parser.parse_args()
     with Server(args.port) as server:
         url=server.address+"/#"+server.token
-        print("Social Cleanup - local session",flush=True)
+        print("Social Cleanup v0.6.0 - local session",flush=True)
         print(url,flush=True)
         print("Keep this window open. Close using Settings > Exit application or Ctrl+C.",flush=True)
         if not args.no_browser:webbrowser.open(url)

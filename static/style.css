@@ -13,3 +13,28 @@
 .row-content{font-size:14px}
 dialog textarea{display:block;width:100%;margin:12px 0;border:1px solid var(--line);border-radius:6px;padding:10px;resize:vertical;font:13px/1.45 monospace}.next-task .file-box{display:grid;gap:8px;margin-top:14px}
 .scan-targets{list-style:none;padding:0;margin:12px 0;border:1px solid var(--line);border-radius:8px;max-height:160px;overflow:auto}.scan-targets li{padding:8px 12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:13px}.scan-targets li+li{border-top:1px solid var(--line)}.scan-targets span{color:var(--muted)}
+
+.account-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 0;
+  border: 0;
+}
+.account-kinds legend { font-size: 13px; }
+.account-kinds label { display: inline-flex; align-items: center; min-height: 32px; }
+.account-kinds .button { min-height: 32px; padding: 4px 0; font-size: 12px; }
+.screen-progress { flex-wrap: wrap; }
+.screen-progress h2 { font-size: 16px; }
+.screen-progress .grow { min-width: 125px; }
+.scan-upload { display: grid; gap: 4px; max-width: 220px; color: var(--muted); font-size: 12px; }
+#return-scan [role=alert] { color: var(--danger); }
+
+.advanced summary { font-size: 13px; cursor: pointer; color: var(--teal); }
+.advanced[open] .field-actions { margin: 8px 0; }
+.advanced .file-box { display: grid; gap: 6px; }
+.advanced summary:focus-visible { outline: 3px solid var(--teal); }
+#return-scan [role=alert] { color: #a32f24; }

@@ -17,6 +17,9 @@ NETWORKS = [
 CATALOG = {n[0]: dict(zip(("id","name","icon","color","types","url"),n)) for n in NETWORKS}
 CATEGORIES = ("post", "comment", "like", "repost", "video", "save")
 LIMITED_KINDS = {n: ("post","comment","like","repost") for n in ("facebook","linkedin","threads")}
+LIMITED_KINDS["instagram"] = ("post","comment","like","repost","video")
+LIMITED_KINDS["youtube"] = ("post","comment","video","like")
+LIMITED_KINDS["x"] = ("post","comment","like","repost")
 LIMITED_KINDS["reddit"] = ("post","comment")
 LIMITED_KINDS["tiktok"] = ("post","video","like","repost")
 UPSTREAM_SKILLS = {"instagram","youtube","x","tiktok"}
@@ -43,7 +46,7 @@ PATTERNS = {
     "harassment": (r"\b(?:go spam|everyone spam|go harass|quit posting|you(?:'re| are) (?:disgusting|worthless|a loser|a pathetic idiot)|mocking (?:a stranger's|someone's) accent)\b", "Possible targeted insult or encouragement of harassment."),
     "threat": (r"\b(?:i(?:'ll| will) kill you|i(?:'ll| will) hurt you|you deserve to die|go kill yourself|find and hurt)\b", "Potential threat or encouragement of harm."),
     "identity": (r"\b(?:all (?:immigrants|muslims|jews|women|gay people|disabled people) (?:are vermin|are insects|should die|are inferior))\b", "Possible degrading generalization about an identity group."),
-    "privacy": (r"\b(?:\d{1,5}\s+\w+(?:\s+\w+){0,3}\s+(?:street|road|avenue|lane)|\d{3}-\d{2}-\d{4})\b", "Possible personal information; check before sharing or deleting."),
+    "privacy": (r"\b(?:\d{1,5}\s+\w+(?:\s+\w+){0,3}\s+(?:street(?!\s+food\s+festival\b)|road|avenue|lane)|\d{3}-\d{2}-\d{4})\b", "Possible personal information; check before sharing or deleting."),
 }
 CONTEXT = re.compile(r'\b(?:quoting|quoted|condemn|reporting|they said|sarcasm|nice one, genius|audio unavailable)\b',re.I)
 
