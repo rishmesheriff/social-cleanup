@@ -88,9 +88,9 @@ def main():
     args=parser.parse_args()
     with Server(args.port) as server:
         url=server.address+"/#"+server.token
-        print("Social Cleanup — local session",flush=True)
+        print("Social Cleanup - local session",flush=True)
         print(url,flush=True)
-        print("Keep this window open. Close using Settings → Exit application or Ctrl+C.",flush=True)
+        print("Keep this window open. Close using Settings > Exit application or Ctrl+C.",flush=True)
         if not args.no_browser:webbrowser.open(url)
         try:server.serve_forever()
         except KeyboardInterrupt:pass
