@@ -1,53 +1,72 @@
-# Social Cleanup
+![Social Cleanup — Scan your history. Choose what to remove.](docs/banner.svg)
 
-Review your own social activity in one local workspace. Scan with a browser-capable agent, inspect the findings across accounts, and choose individual actions when you’re ready.
+[**Download for Windows**](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Windows.exe) · [**Get the Codex skill**](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Skill.zip) · [Install](docs/installation.md) · [User guide](docs/user-guide.md) · [Releases](https://github.com/rishmesheriff/social-cleanup/releases) · [MIT license](LICENSE)
 
-[**Download for Windows**](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Windows.exe) · [Download the Codex skill](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Skill.zip) · [Installation](docs/installation.md) · [Illustrated user guide](docs/user-guide.md) · [Releases](https://github.com/rishmesheriff/social-cleanup/releases)
-
-![Social Cleanup split inbox. The demo lists findings beside the selected item’s text, context, and proposed action.](docs/inbox.png)
-
-## Quick start with v0.6.0
-
-If you use Codex, the [Social Cleanup launcher skill](skills/social-cleanup/SKILL.md) opens the app when you say **Use Social Cleanup**. Select your accounts and criteria on screen, then say **Start scan**. The skill waits for that instruction, runs the selected read-only scan and brings back the report. See [installing the Codex skill](docs/installation.md#use-the-launcher-skill-in-codex).
-
-1. **Install and explore.** Download and open SocialCleanup-Windows.exe. Choose **Try demo** to explore the inbox, timeline, and approval screens with fictional data.
-2. **Sign in for a real scan.** In the browser profile your agent controls, sign into each platform you want to scan. Switch to the exact profile or channel you want to review.
-3. **Start a read-only scan.** Pick shared activity types or change them on each account card. Set dates and review criteria, then say **Start scan** in Codex. The [v0.6 launcher skill](skills/social-cleanup/SKILL.md) reads the selection on screen, verifies each signed-in identity and runs the included platform skills.
-4. **Review the combined report.** The agent returns each account’s results directly to the workspace. The report opens automatically. Use **Scan coverage** to check gaps and **Open original** to inspect a finding. For saved files, expand **Manual scan or file import** on setup.
-5. **Choose individual changes.** Check items, choose **Review actions**, then **Prepare approved tasks**. You can edit or cancel pending tasks in **Activity**. Your agent asks you to confirm the exact changes before starting each cleanup and returns the results on screen.
+Social Cleanup helps you review your own posts, comments, likes and shares across eight platforms. Search the combined report, check the original activity and decide which individual items to remove.
 
 > [!IMPORTANT]
-> A scan is read-only, and every new report starts with zero actions selected. For live account work, bring a browser-capable agent that can use your signed-in browser. The desktop app prepares tasks and collects results. The agent uses visible platform controls, so social platform API keys and credits are unnecessary. The demo runs offline without signing in.
+> **The scan is read-only. Every report starts with zero items selected.** You can stop after saving the report. Changing an account requires you to select items, review the proposed actions and confirm the exact changes with your agent.
 
-## Supported activity
+![The demo report shows flagged activity, the reason for each finding and an empty selection.](docs/inbox.png)
 
-| Platform | What you can review | Skill |
-| --- | --- | --- |
-| Instagram | Your posts, Reels, comments and visible likes or reposts | [Instagram](skills/instagram-social-cleanup/SKILL.md) |
-| X | Your posts, replies, visible likes and reposts | [X](skills/x-social-cleanup/SKILL.md) |
-| YouTube | Your comments and replies, uploads, Shorts, channel posts and accessible likes | [YouTube](skills/youtube-social-cleanup/SKILL.md) |
-| Reddit | Your own posts and comments | [Reddit](skills/reddit-social-cleanup/SKILL.md) |
-| TikTok | Your published posts and videos, visible likes and reposts | [TikTok](skills/tiktok-social-cleanup/SKILL.md) |
-| Facebook | Personal-profile posts, comments, Likes and identifiable shared posts. Your approved post or share moves to Trash where available. | [Facebook](skills/facebook-social-cleanup/SKILL.md) |
-| LinkedIn | Personal-profile posts, comments, Likes and reposts | [LinkedIn](skills/linkedin-social-cleanup/SKILL.md) |
-| Threads | Your posts, replies, likes and native reposts | [Threads](skills/threads-social-cleanup/SKILL.md) |
+## Get started
 
-Coverage depends on the account, available history and what the platform shows on screen. See [how to read coverage and handle partial scans](docs/user-guide.md#understand-coverage).
-
-## Screens
-
-| Screen | What it shows |
+| I want to… | What I need |
 | --- | --- |
-| [Scan setup](docs/setup.png) | Choose accounts, dates, activity types and review criteria. |
-| [Scan instructions](docs/scan-task.png) | Verify the selected accounts and the read-only scope for the agent. |
-| [Timeline](docs/timeline.png) | Narrow your report to a month while keeping your selection. |
-| [Approval](docs/approval.png) | Check the exact account, item and action before preparing a task. |
-| [Activity and receipts](docs/activity.png) | See which outcomes were verified and which need follow-up. |
+| Try the app with fictional data | Open the [Windows app](https://github.com/rishmesheriff/social-cleanup/releases/latest/download/SocialCleanup-Windows.exe) and choose **Try demo**. The demo runs offline. |
+| Scan my signed-in accounts | Install the [app and Codex launcher skill](docs/installation.md). Use a Codex session with browser or computer control. **Sign in to every selected platform** in the browser profile Codex controls. |
+| Run from source | Use [Python 3.10 or newer](docs/installation.md#run-from-source) on Windows, macOS or Linux. |
 
-All screenshots show fictional demo data. The [illustrated user guide](docs/user-guide.md) walks through each screen.
+The app includes eight platform skills. Your agent works through visible browser controls. You don't need social platform API keys. Your agent provider sets its own pricing.
 
-## Data and development
+### Your first scan
 
-Social Cleanup processes scan files and builds reports on your computer. Reports, tasks and receipts can contain excerpts from your activity. Save them where you want to keep them. Your chosen agent handles any data you give it under its own settings.
+1. Say **Use Social Cleanup** in Codex. The workspace opens and waits for your choices.
+2. Select the accounts, enter each handle or channel and choose the activity to review. For a first scan, try **Likes** on Instagram over the last month.
+3. Say **Start scan** in Codex. The agent checks each signed-in profile and returns the results automatically. Open **Scan coverage** to check which dates and activity were accessible.
+4. Choose **Save report** for an HTML copy. To consider a change, check the box beside that specific item and choose **Review actions**.
 
-[Build from source and import formats](docs/development.md) · [Report an issue](https://github.com/rishmesheriff/social-cleanup/issues) · [MIT license](LICENSE)
+[Follow the illustrated walkthrough](docs/user-guide.md) · [Check the downloads](docs/installation.md#verify-the-downloads) · [Troubleshooting](docs/user-guide.md#troubleshooting)
+
+## What can I remove?
+
+You can delete a comment you wrote, remove your like, undo a repost or remove a post you published where the platform offers that control. Removing a like leaves the original post in place. **Deleting your own content can be permanent.** Check the account, text and action on every row before you prepare a task.
+
+![Two example actions awaiting review. One moves a Facebook share to Trash and the other removes a LinkedIn like. Each row has a Remove button.](docs/approval-live.png)
+
+**Prepare approved tasks** creates a pending task for each account. In **Activity**, you can edit the selection or cancel a pending task. The agent asks for confirmation before acting, checks the result on screen and returns a receipt. [Review approvals and receipts](docs/user-guide.md#4-review-individual-actions)
+
+## Supported platforms
+
+| Platform | Activity you can choose |
+| --- | --- |
+| [Instagram](skills/instagram-social-cleanup/SKILL.md) | Posts, Reels, comments, replies, likes and visible reposts |
+| [YouTube](skills/youtube-social-cleanup/SKILL.md) | Channel posts, videos, Shorts, comments, replies and visible likes |
+| [X / Twitter](skills/x-social-cleanup/SKILL.md) | Posts, replies, likes and reposts |
+| [Reddit](skills/reddit-social-cleanup/SKILL.md) | Your own posts and comments |
+| [TikTok](skills/tiktok-social-cleanup/SKILL.md) | Published posts and videos, likes and reposts |
+| [Facebook](skills/facebook-social-cleanup/SKILL.md) | Personal profile posts, comments, Likes and shares you published |
+| [LinkedIn](skills/linkedin-social-cleanup/SKILL.md) | Personal profile posts, comments, Likes and reposts |
+| [Threads](skills/threads-social-cleanup/SKILL.md) | Posts, replies, likes and native reposts |
+
+Available history varies by account and platform. The agent records gaps when a site hides items, dates or controls. [Understand coverage](docs/user-guide.md#understand-coverage)
+
+## Screenshots
+
+| [Choose accounts and criteria](docs/scope.png) | [Track a read-only scan](docs/scan-progress.png) |
+| --- | --- |
+| ![A sample Instagram account with its own activity filters.](docs/scope.png) | ![One account has returned results and four are waiting.](docs/scan-progress.png) |
+| **[Explore the timeline](docs/timeline.png)** | **[Check action results](docs/activity.png)** |
+| ![Monthly bars and two selected demo findings.](docs/timeline.png) | ![A simulated receipt shows one verified action and one that needs checking.](docs/activity.png) |
+
+All screenshots use fictional accounts and sample activity. [See every step in the user guide](docs/user-guide.md)
+
+## Privacy
+
+The workspace holds the current session in memory on your computer. Save any reports and receipts you want to keep before exiting. The session link, exported files and agent instructions can contain private information. Your agent processes the screens and data it receives under its own settings.
+
+## Development and license
+
+[Build from source](docs/development.md) · [Import formats](docs/development.md#import-files) · [Screen-control rules](AGENTS.md) · [Report an issue](https://github.com/rishmesheriff/social-cleanup/issues)
+
+Social Cleanup is released under the [MIT License](LICENSE). You may use, modify and distribute it, including commercially. Include the copyright and permission notice when distributing copies or substantial portions.
