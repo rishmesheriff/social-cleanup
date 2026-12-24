@@ -17,7 +17,7 @@ try:
         req=urllib.request.Request(address+"/api/"+path,headers={"X-Workspace-Key":key,"Content-Type":"application/json"},data=None if data is None else json.dumps(data).encode())
         with opener.open(req,timeout=10) as response:
             return json.load(response)
-    networks=("instagram","youtube","x","reddit","tiktok")
+    networks=("instagram","youtube","x","reddit","tiktok","facebook","linkedin","threads")
     assert {p["id"] for p in api("catalog")}==set(networks)
     assert opener.open(address).status==200
     api("scan",{"demo":True,"accounts":[{"network":n,"account":"@demo"} for n in networks],"scope":{"kinds":["post","comment","like","video","repost"],"reasons":["harassment","threat","identity"]}})
@@ -25,12 +25,12 @@ try:
         report=api("state")
         if report["state"]=="report":break
         time.sleep(.1)
-    assert len(report["rows"])==150 and len(report["coverage"])==5
+    assert len(report["rows"])==180 and len(report["coverage"])==8
     for n in networks:
         assert n+"-social-cleanup" in api("skill",{"network":n,"account":"@demo","scope":{}})["task"]
     api("exit",{})
     assert process.wait(timeout=15)==0
-    print("Packaged demo and all five skill tasks passed.")
+    print("Packaged demo and all eight skill tasks passed.")
 finally:
     if process.poll() is None:
         process.terminate()

@@ -57,7 +57,7 @@ class Tests(unittest.TestCase):
         w.approve(w.run,[w.rows[1]["id"]])
         with self.assertRaises(ValueError):w.confirm(old["handle"])
     def test_screen_only_tasks_for_every_platform(self):
-        for network in ("instagram","x","youtube","reddit","tiktok"):
+        for network in ("instagram","x","youtube","reddit","tiktok","facebook","linkedin","threads"):
             task=task_prompt(network,"@demo",{"kinds":["post"]})
             self.assertIn("visible menus, buttons and pages",task)
             self.assertIn("Do not use APIs",task)
@@ -69,6 +69,9 @@ class Tests(unittest.TestCase):
         cases=[
             ("reddit","u/sample","/user/sample","comment","like","https://www.reddit.com/r/example/comments/abc/example/def/"),
             ("tiktok","@sample","sample","repost","comment","https://www.tiktok.com/@creator/video/123"),
+            ("facebook","@sample","sample","post","like","https://www.facebook.com/sample/posts/123"),
+            ("linkedin","in/sample/","sample","comment","like","https://www.linkedin.com/feed/update/urn:li:activity:456/?commentUrn=urn:li:comment:123"),
+            ("threads","@sample","sample","comment","like","https://www.threads.com/@sample/post/123"),
         ]
         accounts=[]
         for n,account,reported,kind,excluded,link in cases:
@@ -83,18 +86,25 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"TikTok"):
             task_prompt("tiktok","@sample",{"kinds":["comment"]})
         w.start({"accounts":accounts,"scope":scope});wait(w)
-        self.assertEqual({(row["network"],row["kind"]) for row in w.rows},{("reddit","comment"),("tiktok","repost")})
+        self.assertEqual({(row["network"],row["kind"]) for row in w.rows},{(n,k) for n,_,_,k,_,_ in cases})
         self.assertTrue(all("outside" in " ".join(c["notes"]) for c in w.coverage))
+        actions={row["network"]:row["action"] for row in w.rows}
+        self.assertEqual(actions["facebook"],"Move post to Trash")
+        self.assertEqual(actions["linkedin"],"Delete comment")
+        self.assertEqual(actions["threads"],"Delete reply")
         self.assertEqual(safe_link("https://reddit.com.example.test/a","reddit"),"")
         self.assertEqual(safe_link("https://creator@tiktok.com/video/123","tiktok"),"")
+        self.assertEqual(safe_link("https://threads.net/@sample/post/123","threads"),"https://threads.net/@sample/post/123")
+        self.assertEqual(safe_link("https://linkedin.com.example.test/post/123","linkedin"),"")
         ids=[row["id"] for row in w.rows]
         w.confirm(w.approve(w.run,ids)["handle"])
-        self.assertEqual([row["status"] for row in w.receipt],["pending","pending"])
+        self.assertEqual([row["status"] for row in w.receipt],["pending"]*len(cases))
         tasks={task["network"]:task["task"] for task in w.pending_tasks()}
         for row in w.rows:
-            other=next(r for r in w.rows if r["network"]!=row["network"])
             self.assertIn(row["url"],tasks[row["network"]])
-            self.assertNotIn(other["url"],tasks[row["network"]])
+            for other in w.rows:
+                if other["network"]!=row["network"]:
+                    self.assertNotIn(other["url"],tasks[row["network"]])
             self.assertIn(row["action"],tasks[row["network"]])
 
     def test_screen_report_rejects_wrong_account(self):

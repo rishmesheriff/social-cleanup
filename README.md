@@ -1,6 +1,6 @@
 # Social Cleanup
 
-A local workspace for reviewing Instagram, X, YouTube, Reddit and TikTok activity. Each skill uses visible controls in a signed-in browser.
+A local workspace for reviewing Instagram, X, YouTube, Reddit, TikTok, Facebook, LinkedIn and Threads activity. Each skill uses visible controls in a signed-in browser.
 
 **Scan first, save a report, choose individual items, confirm and check the outcomes.** A scan makes zero account changes. Every report starts with zero actions selected.
 
@@ -41,10 +41,13 @@ On macOS or Linux, use python3 if appropriate. No Python packages are required. 
 
 The app generates tasks from the skills/ directory. The browser-capable agent uses your signed-in session to inspect visible account history and controls. Each platform gets a separate task, so you can run read-only scans separately and review them together.
 
-| Platform | New activity in this release | Where the skill looks |
+| Platform | Activity covered | Where the skill looks |
 |---|---|---|
 | Reddit | Your own posts and comments | Your profile’s Posts and Comments tabs, then each item’s overflow menu after approval. [Reddit cleanup skill](skills/reddit-social-cleanup/SKILL.md) |
 | TikTok | Published posts and videos, likes, and reposts | Profile tabs and exact post controls. If something is absent on desktop, the report identifies the gap for mobile follow-up. TikTok comment history, Stories and LIVE are outside this release. [Published TikTok cleanup skill](https://github.com/rishmesheriff/tiktok-social-cleanup) |
+| Facebook | Personal-profile posts and comments | Activity Log and the original comment thread. Approved posts move to Trash when that control is available. [Facebook cleanup skill](skills/facebook-social-cleanup/SKILL.md) |
+| LinkedIn | Personal-profile posts and comments | **Me → View profile → Activity → Show all activity**. Older or inaccessible activity is reported as a coverage gap. [LinkedIn cleanup skill](skills/linkedin-social-cleanup/SKILL.md) |
+| Threads | Your own threads and replies | Your Threads profile and the exact authored item. [Threads cleanup skill](skills/threads-social-cleanup/SKILL.md) |
 
 If a session has expired or the wrong account is active, sign in or switch accounts yourself in that browser and then resume the task. Enter passwords and verification codes on the platform’s own sign-in page.
 
@@ -54,7 +57,7 @@ The scan task asks the agent to return JSON with the exact account, activity, ev
 
 ### Optional offline file import
 
-Use selected activity JSON files or a ZIP containing supported files (maximum 40 MB of activity files). Instagram comments and likes JSON and X tweets/likes archive JS are recognized. For Reddit and TikTok, use the JSON produced by the screen scan. Normalized JSON and CSV are also supported:
+Use selected activity JSON files or a ZIP containing supported files (maximum 40 MB of activity files). Instagram comments and likes JSON and X tweets/likes archive JS are recognized. For Reddit, TikTok, Facebook, LinkedIn and Threads, use the JSON produced by the screen scan. Normalized JSON and CSV are also supported:
 
     {
       "items": [

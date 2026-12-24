@@ -10,14 +10,33 @@ NETWORKS = [
     ("x", "X / Twitter", "X", "#101828", "posts, replies, likes, reposts", "https://x.com/"),
     ("reddit", "Reddit", "R", "#c83200", "your posts and comments", "https://www.reddit.com/"),
     ("tiktok", "TikTok", "TT", "#242336", "published posts, videos, likes, reposts", "https://www.tiktok.com/"),
+    ("facebook", "Facebook", "f", "#145fc9", "your posts and comments", "https://www.facebook.com/"),
+    ("linkedin", "LinkedIn", "in", "#0a639c", "your posts and comments", "https://www.linkedin.com/"),
+    ("threads", "Threads", "Th", "#252525", "your posts and replies", "https://www.threads.com/"),
 ]
 CATALOG = {n[0]: dict(zip(("id","name","icon","color","types","url"),n)) for n in NETWORKS}
 CATEGORIES = ("post", "comment", "like", "repost", "video", "save")
-LIMITED_KINDS = {"reddit": ("post","comment"), "tiktok": ("post","video","like","repost")}
+LIMITED_KINDS = {n: ("post","comment") for n in ("reddit","facebook","linkedin","threads")}
+LIMITED_KINDS["tiktok"] = ("post","video","like","repost")
+UPSTREAM_SKILLS = {"instagram","youtube","x","tiktok"}
+PROFILE_HINTS = {
+    "reddit":"Scan your own profile’s Posts and Comments tabs.",
+    "tiktok":"Published posts and videos, likes, and reposts. A missing browser control is reported as a coverage gap.",
+    "facebook":"Use your personal profile’s Activity Log for posts and comments.",
+    "linkedin":"Use Activity on your personal profile for posts and comments.",
+    "threads":"Use the Threads and Replies tabs on your own profile.",
+}
 for network, platform in CATALOG.items():
     platform["kinds"] = LIMITED_KINDS.get(network, CATEGORIES)
+    platform["hint"] = PROFILE_HINTS.get(network,"")
+    platform["skill_url"] = (
+        f"https://github.com/rishmesheriff/{network}-social-cleanup"
+        if network in UPSTREAM_SKILLS else
+        f"https://github.com/rishmesheriff/social-cleanup/blob/main/skills/{network}-social-cleanup/SKILL.md"
+    )
 REASONS = ("harassment", "threat", "identity", "privacy", "keywords")
 ACTIONS = {"post":"Delete post","comment":"Delete comment","video":"Delete video","like":"Remove like","repost":"Undo repost","save":"Remove save"}
+ACTION_OVERRIDES = {("facebook","post"):"Move post to Trash",("threads","comment"):"Delete reply"}
 PATTERNS = {
     "harassment": (r"\b(?:go spam|everyone spam|go harass|quit posting|you(?:'re| are) (?:disgusting|worthless|a loser|a pathetic idiot)|mocking (?:a stranger's|someone's) accent)\b", "Possible targeted insult or encouragement of harassment."),
     "threat": (r"\b(?:i(?:'ll| will) kill you|i(?:'ll| will) hurt you|you deserve to die|go kill yourself|find and hurt)\b", "Potential threat or encouragement of harm."),
@@ -46,9 +65,14 @@ def skill_text(network):
         raise ValueError("Unknown network.")
     return (ROOT/"skills"/f"{network}-social-cleanup"/"SKILL.md").read_text(encoding="utf-8")
 
+def action_name(network, kind):
+    return ACTION_OVERRIDES.get((network,kind), ACTIONS[kind])
+
 def account_key(network, value):
     name = str(value or "").strip()
     if network == "reddit":
         name = re.sub(r"^/?(?:u|user)/", "", name, flags=re.I)
+    if network == "linkedin":
+        name = re.sub(r"^/?in/", "", name, flags=re.I).rstrip("/")
     return name.lstrip("@").casefold()
 

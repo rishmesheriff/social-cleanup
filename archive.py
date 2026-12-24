@@ -15,7 +15,8 @@ MAX_BYTES = 40 * 1024 * 1024
 MAX_ROWS = 20000
 PRIVATE = re.compile(r"(^|[/_-])(direct[-_ ]?messages?|messages?|inbox|chats?|drafts?|private)([/_.-]|$)", re.I)
 HOSTS = {"instagram":("instagram.com",),"x":("x.com","twitter.com"),"youtube":("youtube.com","youtu.be"),
-         "reddit":("reddit.com","redd.it"),"tiktok":("tiktok.com",)}
+         "reddit":("reddit.com","redd.it"),"tiktok":("tiktok.com",),"facebook":("facebook.com",),
+         "linkedin":("linkedin.com",),"threads":("threads.com","threads.net")}
 
 def safe_link(value, network):
     try:

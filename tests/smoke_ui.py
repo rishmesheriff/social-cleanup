@@ -20,7 +20,7 @@ try:
         page.screenshot(path="setup-check.png")
         page.get_by_role("button",name="Try demo").click()
         page.get_by_role("heading",name="Review findings").wait_for()
-        assert "150 reviewed across 5 accounts" in page.locator(".page-head").inner_text()
+        assert "180 reviewed across 8 accounts" in page.locator(".page-head").inner_text()
         assert page.locator("input[data-row]:checked").count()==0
         with page.expect_download() as exported:
             page.get_by_role("button",name="Save report").first.click()
@@ -42,6 +42,9 @@ try:
         cases=[
             ("reddit","Reddit","u/sample","comment","https://www.reddit.com/r/example/comments/abc/title/def/"),
             ("tiktok","TikTok","@sample","repost","https://www.tiktok.com/@creator/video/123"),
+            ("facebook","Facebook","river.sample","post","https://www.facebook.com/river.sample/posts/345"),
+            ("linkedin","LinkedIn","sample-professional","comment","https://www.linkedin.com/feed/update/urn:li:activity:456/?commentUrn=urn:li:comment:123"),
+            ("threads","Threads","@sample.thread","comment","https://www.threads.com/@sample.thread/post/456"),
         ]
         page.get_by_role("checkbox",name="Reposts",exact=True).check()
         for network,name,account,kind,link in cases:
@@ -59,9 +62,11 @@ try:
             page.get_by_text(network+"-scan.json",exact=True).wait_for()
         page.get_by_role("button",name="Build report").click()
         page.get_by_role("heading",name="Review findings").wait_for()
-        page.get_by_role("checkbox",name="Select Delete comment Everyone go spam their inbox.").check()
-        page.get_by_role("checkbox",name="Select Undo repost Everyone go spam their inbox.").check()
-        page.get_by_role("button",name="Review 2 actions").click()
+        for _,name,_,kind,_ in cases:
+            row=page.locator(".result-row").filter(has=page.get_by_role("button",name=f"{name} {kind}",exact=True))
+            row.get_by_role("checkbox").check()
+        page.get_by_role("button",name="Review 5 actions").click()
+        page.get_by_text("Facebook keeps posts in Trash for up to 30 days.",exact=False).wait_for()
         page.get_by_role("button",name="Prepare approved tasks").click()
         for network,name,account,kind,link in cases:
             task=page.locator("#pending-tasks .progress-row").filter(has_text=name)
