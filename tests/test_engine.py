@@ -2,7 +2,7 @@ import base64
 import json
 import time
 import unittest
-from archive import read_archive
+from archive import read_archive, safe_link
 from engine import Workspace, task_prompt
 
 def wait(w):
@@ -57,12 +57,45 @@ class Tests(unittest.TestCase):
         w.approve(w.run,[w.rows[1]["id"]])
         with self.assertRaises(ValueError):w.confirm(old["handle"])
     def test_screen_only_tasks_for_every_platform(self):
-        for network in ("instagram","x","youtube"):
-            task=task_prompt(network,"@demo",{"kinds":["comment"]})
+        for network in ("instagram","x","youtube","reddit","tiktok"):
+            task=task_prompt(network,"@demo",{"kinds":["post"]})
             self.assertIn("visible menus, buttons and pages",task)
             self.assertIn("Do not use APIs",task)
             self.assertIn("social-cleanup-scan-v1",task)
             self.assertIn(network+"-social-cleanup",task)
+
+    def test_new_platform_scope_and_exact_tasks(self):
+        w=Workspace()
+        cases=[
+            ("reddit","u/sample","/user/sample","comment","like","https://www.reddit.com/r/example/comments/abc/example/def/"),
+            ("tiktok","@sample","sample","repost","comment","https://www.tiktok.com/@creator/video/123"),
+        ]
+        accounts=[]
+        for n,account,reported,kind,excluded,link in cases:
+            data={"format":"social-cleanup-scan-v1","network":n,"account":reported,"items":[
+                {"type":k,"id":k+"123","account":reported,"text":"Example text","url":link} for k in (kind,excluded)
+            ]}
+            file={"name":n+"-scan.json","data":base64.b64encode(json.dumps(data).encode()).decode()}
+            accounts.append({"network":n,"account":account,"files":[file]})
+        scope={"kinds":["comment","like","post","repost"],"reasons":["harassment"]}
+        with self.assertRaisesRegex(ValueError,"Reddit"):
+            task_prompt("reddit","u/sample",{"kinds":["like"]})
+        with self.assertRaisesRegex(ValueError,"TikTok"):
+            task_prompt("tiktok","@sample",{"kinds":["comment"]})
+        w.start({"accounts":accounts,"scope":scope});wait(w)
+        self.assertEqual({(row["network"],row["kind"]) for row in w.rows},{("reddit","comment"),("tiktok","repost")})
+        self.assertTrue(all("outside" in " ".join(c["notes"]) for c in w.coverage))
+        self.assertEqual(safe_link("https://reddit.com.example.test/a","reddit"),"")
+        self.assertEqual(safe_link("https://creator@tiktok.com/video/123","tiktok"),"")
+        ids=[row["id"] for row in w.rows]
+        w.confirm(w.approve(w.run,ids)["handle"])
+        self.assertEqual([row["status"] for row in w.receipt],["pending","pending"])
+        tasks={task["network"]:task["task"] for task in w.pending_tasks()}
+        for row in w.rows:
+            other=next(r for r in w.rows if r["network"]!=row["network"])
+            self.assertIn(row["url"],tasks[row["network"]])
+            self.assertNotIn(other["url"],tasks[row["network"]])
+            self.assertIn(row["action"],tasks[row["network"]])
 
     def test_screen_report_rejects_wrong_account(self):
         data={"format":"social-cleanup-scan-v1","network":"x","account":"@wrong","items":[{"type":"comment","text":"sample"}]}

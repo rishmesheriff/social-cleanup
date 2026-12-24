@@ -1,6 +1,6 @@
 # Social Cleanup
 
-A local workspace for reviewing Instagram, X and YouTube activity with the original published cleanup skills. Each skill uses visible controls in a signed-in browser.
+A local workspace for reviewing Instagram, X, YouTube, Reddit and TikTok activity. Each skill uses visible controls in a signed-in browser.
 
 **Scan first, save a report, choose individual items, confirm and check the outcomes.** A scan makes zero account changes. Every report starts with zero actions selected.
 
@@ -8,7 +8,7 @@ A local workspace for reviewing Instagram, X and YouTube activity with the origi
 
 ## Get started
 
-> **Sign in before scanning a real account.** Open each platform you want to scan in the same browser and browser profile your agent controls. Sign into Instagram, X or YouTube there and switch to the exact account or YouTube channel you plan to review. The demo works without signing in.
+> **Sign in before scanning a real account.** Open each selected platform in the browser profile your agent controls. Sign in and switch to the exact account or channel you plan to review. The demo works without signing in.
 
 1. Open the [GitHub Releases](https://github.com/rishmesheriff/social-cleanup/releases) page and download **SocialCleanup-Windows.exe**.
 2. Double-click the executable. It opens a private local workspace in your default browser. Keep the small launcher window open.
@@ -39,7 +39,12 @@ On macOS or Linux, use python3 if appropriate. No Python packages are required. 
 
 ## Screen-control workflow
 
-The app generates tasks using the original skills in the skills/ directory. The browser-capable agent uses your signed-in session to inspect visible account history and controls. Each platform gets a separate task, so you can run read-only scans separately and review them together.
+The app generates tasks from the skills/ directory. The browser-capable agent uses your signed-in session to inspect visible account history and controls. Each platform gets a separate task, so you can run read-only scans separately and review them together.
+
+| Platform | New activity in this release | Where the skill looks |
+|---|---|---|
+| Reddit | Your own posts and comments | Your profile’s Posts and Comments tabs, then each item’s overflow menu after approval. [Reddit cleanup skill](skills/reddit-social-cleanup/SKILL.md) |
+| TikTok | Published posts and videos, likes, and reposts | Profile tabs and exact post controls. If something is absent on desktop, the report identifies the gap for mobile follow-up. TikTok comment history, Stories and LIVE are outside this release. [Published TikTok cleanup skill](https://github.com/rishmesheriff/tiktok-social-cleanup) |
 
 If a session has expired or the wrong account is active, sign in or switch accounts yourself in that browser and then resume the task. Enter passwords and verification codes on the platform’s own sign-in page.
 
@@ -49,7 +54,7 @@ The scan task asks the agent to return JSON with the exact account, activity, ev
 
 ### Optional offline file import
 
-Use selected activity JSON files or a ZIP containing supported files (maximum 40 MB of activity files). Instagram comments and likes JSON and X tweets/likes archive JS are recognized. Other sources, including YouTube history, can be supplied in normalized JSON or CSV:
+Use selected activity JSON files or a ZIP containing supported files (maximum 40 MB of activity files). Instagram comments and likes JSON and X tweets/likes archive JS are recognized. For Reddit and TikTok, use the JSON produced by the screen scan. Normalized JSON and CSV are also supported:
 
     {
       "items": [
@@ -75,7 +80,7 @@ Local rules look for selected categories such as targeted harassment, threats an
 
 The app processes each selected account's files locally. It accepts results only for items in a matching approved task and labels imported results as coming from the skill. Verify an uncertain result on the original platform before trying again. Closing the process clears its in-memory state. Save reports and receipts before leaving. An agent may handle the evidence under its own data settings.
 
-The app is open source under MIT. The published skills are credited to Rishme Sheriff. See [Instagram](https://github.com/rishmesheriff/instagram-social-cleanup), [X](https://github.com/rishmesheriff/x-social-cleanup) and [YouTube](https://github.com/rishmesheriff/youtube-social-cleanup).
+The app is open source under MIT. The published skills are credited to Rishme Sheriff. See [Instagram](https://github.com/rishmesheriff/instagram-social-cleanup), [X](https://github.com/rishmesheriff/x-social-cleanup), [YouTube](https://github.com/rishmesheriff/youtube-social-cleanup) and [TikTok](https://github.com/rishmesheriff/tiktok-social-cleanup).
 
 ## Development
 

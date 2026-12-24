@@ -7,7 +7,7 @@ import secrets
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from catalog import ROOT, CATALOG, CATEGORIES, REASONS
+from catalog import ROOT, CATALOG, account_key
 from engine import Workspace, task_prompt
 
 class Server(ThreadingHTTPServer):
@@ -70,6 +70,7 @@ class Handler(BaseHTTPRequestHandler):
                 w.reset();result=w.snapshot()
             elif self.path=="/api/skill":
                 if data.get("network") not in CATALOG:raise ValueError("Unknown network.")
+                if not account_key(data["network"],data.get("account")):raise ValueError("Enter the account handle first.")
                 result={"task":task_prompt(data["network"],data["account"],data["scope"])}
             elif self.path=="/api/exit":
                 result={"closed":True};threading.Thread(target=self.server.shutdown,daemon=True).start()

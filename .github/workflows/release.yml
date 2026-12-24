@@ -29,4 +29,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$env:GITHUB_REF_NAME" dist/SocialCleanup-Windows.exe dist/SHA256SUMS.txt --generate-notes --notes "Before a real scan or cleanup, sign into each selected platform in the browser profile your agent controls. Verify the active Instagram or X account or YouTube channel. The demo works without signing in."
+          gh release create "$env:GITHUB_REF_NAME" dist/SocialCleanup-Windows.exe dist/SHA256SUMS.txt --generate-notes --notes "Before a real scan or cleanup, sign into each selected platform in the browser profile your agent controls and verify the active account or channel. The demo works without signing in."

@@ -20,13 +20,13 @@ try:
         page.screenshot(path="setup-check.png")
         page.get_by_role("button",name="Try demo").click()
         page.get_by_role("heading",name="Review findings").wait_for()
-        assert "120 reviewed" in page.locator(".page-head").inner_text()
+        assert "150 reviewed across 5 accounts" in page.locator(".page-head").inner_text()
         assert page.locator("input[data-row]:checked").count()==0
         with page.expect_download() as exported:
             page.get_by_role("button",name="Save report").first.click()
         assert exported.value.suggested_filename=="social-cleanup-report.html"
-        page.locator(".result-list input[data-row]").first.check()
-        page.locator(".result-list input[data-row]").last.check()
+        page.get_by_role("checkbox",name="Select Delete comment Everyone go spam their inbox.").check()
+        page.get_by_role("checkbox",name="Select Remove like Mocking a stranger's accent").check()
         page.screenshot(path="inbox-check.png")
         page.get_by_role("button",name="Timeline").click()
         assert "2 selected" in page.locator(".selection-footer").inner_text()
@@ -39,30 +39,43 @@ try:
         assert not errors,errors
         page.screenshot(path="receipt-check.png")
         page.get_by_role("button",name="New scan").click()
-        page.locator('input[data-account="x"]').check()
-        page.get_by_placeholder("@youraccount").fill("@sample")
-        page.get_by_role("button",name="Open scan task").click()
-        page.get_by_text("Before you run this task, sign into X / Twitter as @sample",exact=True).wait_for()
-        assert "Do not use APIs" in page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
-        page.get_by_role("button",name="Done",exact=True).click()
-        scan={"format":"social-cleanup-scan-v1","network":"x","account":"@sample","coverage":["Replies checked"],
-              "items":[{"network":"x","account":"@sample","type":"comment","source_id":"123","text":"Everyone go spam their inbox.","date":"2025-01-20","url":"https://x.com/sample/status/123"}]}
-        page.locator('input[data-upload="x"]').set_input_files({"name":"x-scan.json","mimeType":"application/json","buffer":json.dumps(scan).encode()})
-        page.get_by_text("x-scan.json",exact=True).wait_for()
+        cases=[
+            ("reddit","Reddit","u/sample","comment","https://www.reddit.com/r/example/comments/abc/title/def/"),
+            ("tiktok","TikTok","@sample","repost","https://www.tiktok.com/@creator/video/123"),
+        ]
+        page.get_by_role("checkbox",name="Reposts",exact=True).check()
+        for network,name,account,kind,link in cases:
+            page.locator(f'input[data-account="{network}"]').check()
+            card=page.locator("article.account").filter(has=page.locator(f'input[data-account="{network}"]'))
+            card.get_by_role("textbox",name="Account handle or channel name").fill(account)
+            card.get_by_role("button",name="Open scan task").click()
+            page.get_by_text(f"Before you run this task, sign into {name} as {account}",exact=True).wait_for()
+            instructions=page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
+            assert "Do not use APIs" in instructions and network+"-social-cleanup" in instructions
+            page.get_by_role("button",name="Done",exact=True).click()
+            scan={"format":"social-cleanup-scan-v1","network":network,"account":account,"coverage":["Selected activity checked"],
+                  "items":[{"type":kind,"source_id":"123","text":"Everyone go spam their inbox.","date":"2025-01-20","url":link}]}
+            page.locator(f'input[data-upload="{network}"]').set_input_files({"name":network+"-scan.json","mimeType":"application/json","buffer":json.dumps(scan).encode()})
+            page.get_by_text(network+"-scan.json",exact=True).wait_for()
         page.get_by_role("button",name="Build report").click()
         page.get_by_role("heading",name="Review findings").wait_for()
-        page.locator(".result-list input[data-row]").first.check()
-        page.get_by_role("button",name="Review 1 action").click()
+        page.get_by_role("checkbox",name="Select Delete comment Everyone go spam their inbox.").check()
+        page.get_by_role("checkbox",name="Select Undo repost Everyone go spam their inbox.").check()
+        page.get_by_role("button",name="Review 2 actions").click()
         page.get_by_role("button",name="Prepare approved tasks").click()
-        page.get_by_role("button",name="Open cleanup task").click()
-        page.get_by_text("Before you run this task, sign into X / Twitter as @sample",exact=True).wait_for()
-        instructions=page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
-        example=instructions.split("## Output JSON example\n\n")[1].split("\n\n## Original published skill")[0]
-        receipt=json.loads(example)
-        receipt["results"][0].update(status="verified",detail="Test fixture: exact item confirmed on screen.")
-        page.get_by_role("button",name="Done",exact=True).click()
-        page.locator("input[data-receipt]").set_input_files({"name":"x-receipt.json","mimeType":"application/json","buffer":json.dumps(receipt).encode()})
-        page.get_by_text("verified · from skill",exact=True).wait_for()
+        for network,name,account,kind,link in cases:
+            task=page.locator("#pending-tasks .progress-row").filter(has_text=name)
+            task.get_by_role("button",name="Open cleanup task").click()
+            page.get_by_text(f"Before you run this task, sign into {name} as {account}",exact=True).wait_for()
+            instructions=page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
+            example=instructions.split("## Output JSON example\n\n")[1].split("\n\n## ")[0]
+            receipt=json.loads(example)
+            assert link in instructions
+            receipt["results"][0].update(status="verified",detail="Fixture: exact item confirmed on screen.")
+            page.get_by_role("button",name="Done",exact=True).click()
+            page.locator("input[data-receipt]").set_input_files({"name":network+"-receipt.json","mimeType":"application/json","buffer":json.dumps(receipt).encode()})
+            page.locator(".receipt-row").filter(has_text=account).get_by_text("verified · from skill",exact=True).wait_for()
+        assert not errors,errors
         browser.close()
 finally:
     server.shutdown();server.server_close()

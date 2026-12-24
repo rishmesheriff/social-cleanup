@@ -33,12 +33,12 @@ function render(){
 function setup(){
   const selected=Object.values(accounts).filter(a=>a.selected);
   main.innerHTML=header("Choose what to scan","Set your scope, run the published cleanup skills, and bring their reports back here.",btn("Try demo","secondary","demo"))+
-  '<div class="trust-banner"><span class="trust-icon">✓</span><div><strong>Sign in before scanning a real account</strong><span>Sign into each selected platform in the browser profile your agent controls. Switch to the exact account or YouTube channel you want to scan. The demo works without signing in.</span></div></div>'+
-  '<div class="setup-grid"><section class="panel"><div class="panel-title"><h2>Accounts</h2><span class="muted">'+selected.length+' of 3 selected</span></div><div class="accounts">'+catalog.map(c=>{
+  '<div class="trust-banner"><span class="trust-icon">✓</span><div><strong>Sign in before scanning a real account</strong><span>Sign into each selected platform in the browser profile your agent controls. Switch to the exact account or channel you want to scan. The demo works without signing in.</span></div></div>'+
+  '<div class="setup-grid"><section class="panel"><div class="panel-title"><h2>Accounts</h2><span class="muted">'+selected.length+' of '+catalog.length+' selected</span></div><div class="accounts">'+catalog.map(c=>{
     const a=accounts[c.id];
     return '<article class="account '+(a.selected?"chosen":"")+'"><label class="account-head"><input type="checkbox" data-account="'+c.id+'" '+(a.selected?"checked":"")+'>'+mark(c.id)+'<span class="grow"><strong>'+E(c.name)+'</strong><small>'+E(c.types)+'</small></span><span class="pill teal">Cleanup skill</span></label>'+
-    (a.selected?'<div class="account-fields"><label>Account handle or channel name<input data-field="account" data-net="'+c.id+'" placeholder="@youraccount" value="'+E(a.account)+'"></label>'+
-    '<div class="field-actions">'+btn("Open scan task","secondary","skill",'data-net="'+c.id+'"')+'<a class="text-link" href="'+E(c.url)+'" target="_blank" rel="noreferrer">Open '+E(c.name)+'</a></div>'+
+    (a.selected?'<div class="account-fields"><label>Account handle or channel name<input data-field="account" data-net="'+c.id+'" placeholder="'+(c.id==="reddit"?"u/youraccount":"@youraccount")+'" value="'+E(a.account)+'"></label>'+
+    '<div class="field-actions">'+btn("Open scan task","secondary","skill",'data-net="'+c.id+'"')+'<a class="text-link" href="'+E(c.url)+'" target="_blank" rel="noreferrer">Open '+E(c.name)+'</a></div>'+(c.id==="tiktok"?'<p class="hint">Published posts and videos, likes, and reposts. A missing browser control is reported as a coverage gap.</p>':c.id==="reddit"?'<p class="hint">Scan your own profile’s Posts and Comments tabs.</p>':"")+
     '<label class="file-box"><strong>'+(a.files.length?E(a.files.map(f=>f.name).join(", ")):"Import scan report")+'</strong><small>Choose the JSON report from your agent or local activity files.</small><input type="file" data-upload="'+c.id+'" multiple accept=".zip,.json,.js,.csv"></label></div>':"")+'</article>';
   }).join("")+'</div></section><section class="panel scope"><div class="panel-title"><h2>Scan scope</h2></div><fieldset><legend>Activity types</legend>'+Object.entries(kindNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="kinds" value="'+k+'" '+(scope.kinds.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'</fieldset><fieldset><legend>Date range</legend><div class="date-grid"><label>From<input type="date" data-scope="start" value="'+E(scope.start)+'"></label><label>To<input type="date" data-scope="end" value="'+E(scope.end)+'"></label></div><p class="hint">Leave blank for all accessible dates.</p></fieldset><fieldset><legend>Look for</legend>'+Object.entries(reasonNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="reasons" value="'+k+'" '+(scope.reasons.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'<input data-scope="keywords" placeholder="Comma-separated words" value="'+E(scope.keywords)+'" '+(!scope.reasons.includes("keywords")?"hidden":"")+'></fieldset><div class="scope-end"><p class="hint">Local text review. Media and unclear context may need human review.</p>'+btn("Build report","primary wide","start",selected.length?"":"disabled")+'</div></section></div>';
 }
@@ -120,16 +120,16 @@ async function activity(){
   }
 }
 function settings(){
-  main.innerHTML=header("Settings","Manage this local workspace.")+'<section class="panel settings"><h2>Session data</h2><p>Reports and task receipts are held in memory. Export a report before clearing the session.</p>'+btn("Clear workspace","secondary","reset")+'<hr><h2>Published skills</h2><p>Instagram, X and YouTube use the bundled skills and your signed-in browser.</p><div class="field-actions">'+catalog.map(c=>'<a class="text-link" href="https://github.com/rishmesheriff/'+c.id+'-social-cleanup" target="_blank" rel="noreferrer">'+E(c.name)+' skill ↗</a>').join("")+'</div><hr><h2>Close application</h2><p>Close the local server and erase session memory.</p>'+btn("Exit application","secondary","exit")+'</section>';
+  main.innerHTML=header("Settings","Manage this local workspace.")+'<section class="panel settings"><h2>Session data</h2><p>Reports and task receipts are held in memory. Export a report before clearing the session.</p>'+btn("Clear workspace","secondary","reset")+'<hr><h2>Published skills</h2><p>All five platforms use the included skills and your signed-in browser.</p><div class="field-actions">'+catalog.map(c=>'<a class="text-link" href="'+(c.id==="reddit"?"https://github.com/rishmesheriff/social-cleanup/blob/main/skills/reddit-social-cleanup/SKILL.md":"https://github.com/rishmesheriff/"+c.id+"-social-cleanup")+'" target="_blank" rel="noreferrer">'+E(c.name)+' skill ↗</a>').join("")+'</div><hr><h2>Close application</h2><p>Close the local server and erase session memory.</p>'+btn("Exit application","secondary","exit")+'</section>';
 }
 function empty(t,d,b,a){main.innerHTML=header(t,d)+'<div class="empty"><div class="empty-icon">▤</div><h2>'+E(d)+'</h2>'+btn(b,"primary",a)+'</div>'}
 async function start(demo){
   if(busy)return;
   busy=true;
   try{
-    const chosen=demo?catalog.map(c=>({network:c.id,account:{instagram:"@river.demo",youtube:"@RiverStudio",x:"@river_demo"}[c.id]})):Object.values(accounts).filter(a=>a.selected).map(({network,account,files})=>({network,account:account.trim(),files}));
+    const chosen=demo?catalog.map(c=>({network:c.id,account:{instagram:"@river.demo",youtube:"@RiverStudio",x:"@river_demo",reddit:"u/river_demo",tiktok:"@river.clips"}[c.id]})):Object.values(accounts).filter(a=>a.selected).map(({network,account,files})=>({network,account:account.trim(),files}));
     if(!demo&&chosen.some(a=>!a.files.length))throw new Error("Import a report for each selected account first.");
-    const scanScope=demo?{kinds:["comment","post","like"],reasons:["harassment","threat","identity"],start:"",end:"",keywords:""}:{...scope};
+    const scanScope=demo?{kinds:["comment","post","like","video","repost"],reasons:["harassment","threat","identity"],start:"",end:"",keywords:""}:{...scope};
     snapshot=await api("scan",{accounts:chosen,scope:scanScope,demo});
     clearSelection();filter="flagged";month="";query="";networkFilter="all";offset=0;
     go("report");watch();

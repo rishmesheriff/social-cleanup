@@ -1,5 +1,4 @@
 """Network descriptions and deterministic local review rules."""
-from dataclasses import dataclass, asdict
 from pathlib import Path
 import re
 import sys
@@ -9,10 +8,14 @@ NETWORKS = [
     ("instagram", "Instagram", "IG", "#c13584", "comments, posts, likes", "https://www.instagram.com/"),
     ("youtube", "YouTube", "YT", "#dc2626", "comments, videos, likes", "https://www.youtube.com/feed/history/comment_history"),
     ("x", "X / Twitter", "X", "#101828", "posts, replies, likes, reposts", "https://x.com/"),
+    ("reddit", "Reddit", "R", "#c83200", "your posts and comments", "https://www.reddit.com/"),
+    ("tiktok", "TikTok", "TT", "#242336", "published posts, videos, likes, reposts", "https://www.tiktok.com/"),
 ]
 CATALOG = {n[0]: dict(zip(("id","name","icon","color","types","url"),n)) for n in NETWORKS}
-PUBLISHED = {"instagram","youtube","x"}
 CATEGORIES = ("post", "comment", "like", "repost", "video", "save")
+LIMITED_KINDS = {"reddit": ("post","comment"), "tiktok": ("post","video","like","repost")}
+for network, platform in CATALOG.items():
+    platform["kinds"] = LIMITED_KINDS.get(network, CATEGORIES)
 REASONS = ("harassment", "threat", "identity", "privacy", "keywords")
 ACTIONS = {"post":"Delete post","comment":"Delete comment","video":"Delete video","like":"Remove like","repost":"Undo repost","save":"Remove save"}
 PATTERNS = {
@@ -39,7 +42,13 @@ def review(content, reasons, keywords="", unavailable=False):
     return "keep","No rule match","No selected local text rule matched. Media, intent, and other forms of harm may require review."
 
 def skill_text(network):
-    if network in PUBLISHED:
-        return (ROOT/"skills"/f"{network}-social-cleanup"/"SKILL.md").read_text(encoding="utf-8")
-    return ""
+    if network not in CATALOG:
+        raise ValueError("Unknown network.")
+    return (ROOT/"skills"/f"{network}-social-cleanup"/"SKILL.md").read_text(encoding="utf-8")
+
+def account_key(network, value):
+    name = str(value or "").strip()
+    if network == "reddit":
+        name = re.sub(r"^/?(?:u|user)/", "", name, flags=re.I)
+    return name.lstrip("@").casefold()
 

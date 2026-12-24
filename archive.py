@@ -9,12 +9,13 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
 from urllib.parse import urlsplit
-from catalog import CATEGORIES
+from catalog import CATEGORIES, account_key
 
 MAX_BYTES = 40 * 1024 * 1024
 MAX_ROWS = 20000
 PRIVATE = re.compile(r"(^|[/_-])(direct[-_ ]?messages?|messages?|inbox|chats?|drafts?|private)([/_.-]|$)", re.I)
-HOSTS = {"instagram":("instagram.com",),"x":("x.com","twitter.com"),"youtube":("youtube.com","youtu.be")}
+HOSTS = {"instagram":("instagram.com",),"x":("x.com","twitter.com"),"youtube":("youtube.com","youtu.be"),
+         "reddit":("reddit.com","redd.it"),"tiktok":("tiktok.com",)}
 
 def safe_link(value, network):
     try:
@@ -48,7 +49,7 @@ def make_row(network, account, kind, content, timestamp="", url="", source_id=""
     url = safe_link(url, network)
     date = date_value(timestamp)
     source_id = str(source_id or "")[:200]
-    key = hashlib.sha256(json.dumps([network,account,kind,source_id or [content,date,url]],ensure_ascii=False).encode()).hexdigest()[:28]
+    key = hashlib.sha256(json.dumps([network,account_key(network,account),kind,source_id or [content,date,url]],ensure_ascii=False).encode()).hexdigest()[:28]
     version = hashlib.sha256(json.dumps([content,context,date,source_id],ensure_ascii=False).encode()).hexdigest()
     return dict(id=key,network=network,account=account,kind=kind,text=content,date=date,url=url,
                 source_id=source_id,context=context,source=source,version=version)
@@ -68,7 +69,7 @@ def standard_rows(data, network, account):
     for d in data:
         if not isinstance(d,dict) or str(d.get("network",network)).lower()!=network:
             continue
-        if d.get("account") and str(d["account"]).lstrip("@").casefold()!=account.lstrip("@").casefold():
+        if d.get("account") and account_key(network,d["account"])!=account_key(network,account):
             continue
         k=str(d.get("type",d.get("kind",""))).lower()
         k={"reply":"comment","tweet":"post","reel":"video","short":"video","retweet":"repost"}.get(k,k)
@@ -97,7 +98,7 @@ def extract_file(name,raw,network,account):
     data=json_data(raw)
     rows=standard_rows(data,network,account)
     if isinstance(data,dict) and data.get("format")=="social-cleanup-scan-v1":
-        if data.get("network")!=network or str(data.get("account","")).lstrip("@").casefold()!=account.lstrip("@").casefold():
+        if data.get("network")!=network or account_key(network,data.get("account"))!=account_key(network,account):
             raise ValueError("The scan report belongs to a different account or platform.")
         coverage=data.get("coverage",[])
         if not isinstance(coverage,list):

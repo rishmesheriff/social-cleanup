@@ -1,6 +1,6 @@
 # Social Cleanup development
 
-Social platform integrations use visible browser or computer controls only. Reuse the published Instagram, X and YouTube skills in skills/ and apply the screen-only task instructions when preparing a scan or cleanup. Keep the bundled upstream skills intact when changing the app workflow.
+Social platform integrations use visible browser or computer controls only. Use the skills in skills/ and apply the screen-only task instructions when preparing a scan or cleanup. Keep the bundled upstream Instagram, X, YouTube and TikTok skills intact. The local Reddit skill covers only the signed-in user's own posts and comments.
 
 Do not add direct social platform API calls, connector integrations, API-key or OAuth forms, hidden browser state, or scripts that make platform requests. The local workspace server and offline imports are part of the app's local workflow.
 
