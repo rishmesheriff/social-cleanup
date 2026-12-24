@@ -33,9 +33,15 @@ Use Python 3.10 or newer and a browser on Windows, macOS, or Linux. The app uses
 
 ## Before a live scan
 
-Use a separate browser-capable agent that can control your browser. Sign into each platform directly in the browser profile the agent controls and verify the active username or channel. If you have multiple accounts, switch to the one you want to review before running its task. Follow the site’s own sign-in or verification screen for any expired sessions.
+Use a separate browser-capable agent that can control your browser. Sign into each selected platform directly in the browser profile the agent controls and verify the active username or channel. If you have multiple accounts, switch to the one you want to review before saying **Start scan**. Follow the site’s own sign-in or verification screen for any expired sessions.
 
 The desktop app builds the report and prepares approval tasks. The agent uses the platform's visible controls to perform live work. A separate agent may have its own pricing and data settings.
+
+## Use the launcher skill in Codex
+
+Install the [Social Cleanup skill folder](../skills/social-cleanup/) in your Codex skills directory. You can copy the social-cleanup folder from the source ZIP to your personal .codex/skills directory. If you set a custom CODEX_HOME, use its skills directory.
+
+In Codex, say **Use Social Cleanup** or invoke the social-cleanup skill by name. Codex opens the app so you can choose the accounts and activity on screen. Say **Start scan** after you finish selecting. Codex waits for that instruction, checks the signed-in accounts, runs the read-only tasks through the browser and shows the combined report. Use the approval screen to choose any later changes.
 
 ## Exit and update
 

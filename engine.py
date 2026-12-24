@@ -19,6 +19,9 @@ def demo_rows(network,account):
         ("facebook","post","Everyone go harass that organizer.","2025-01-12","A fictional personal-profile post. Removal would move this post to Trash."),
         ("linkedin","comment","Quit posting, everyone go spam their inbox.","2025-01-11","A fictional comment under a professional discussion."),
         ("threads","comment","Everyone go harass that person.","2025-01-10","A fictional reply. The parent thread is separate."),
+        ("facebook","repost","Everyone go spam this page.","2025-01-09","A fictional shared post. The selected action moves the share to Trash."),
+        ("linkedin","like","Mocking a coworker’s appearance","2025-01-08","A fictional Like on someone else's post."),
+        ("threads","repost","Go harass that creator.","2025-01-07","A fictional native repost. The original post stays outside the action."),
     ]
     rows=[]
     for i,(n,k,t,d,c) in enumerate(fixed):
@@ -40,6 +43,36 @@ def platform_scope(network, scope):
     if not allowed:
         raise ValueError(f"Choose a supported activity type for {CATALOG[network]['name']}.")
     return {**scope, "kinds": allowed}
+
+def validate_scan_request(data):
+    accounts=data.get("accounts",[])
+    scope=data.get("scope",{})
+    if not isinstance(accounts,list) or not 1<=len(accounts)<=len(CATALOG):
+        raise ValueError(f"Choose between one and {len(CATALOG)} accounts.")
+    for a in accounts:
+        if not isinstance(a,dict) or a.get("network") not in CATALOG:
+            raise ValueError("Choose a supported platform.")
+        platform=CATALOG[a["network"]]["name"]
+        if not isinstance(a.get("account"),str) or not account_key(a["network"],a["account"]):
+            raise ValueError(f"Enter the account handle for {platform}.")
+    if len({a["network"] for a in accounts})!=len(accounts):
+        raise ValueError("Choose one account per network for this run.")
+    if not isinstance(scope,dict):
+        raise ValueError("Choose a scan scope.")
+    kinds=scope.get("kinds")
+    if not isinstance(kinds,list) or not kinds or any(kind not in CATEGORIES for kind in kinds):
+        raise ValueError("Choose at least one supported content type.")
+    for a in accounts:
+        platform_scope(a["network"],scope)
+    reasons=scope.get("reasons")
+    if not isinstance(reasons,list) or not reasons or any(reason not in REASONS for reason in reasons):
+        raise ValueError("Choose at least one review reason.")
+    for k in ("start","end"):
+        if scope.get(k) and (not isinstance(scope[k],str) or not date_value(scope[k])):
+            raise ValueError("Invalid date range.")
+    if scope.get("start") and scope.get("end") and scope["start"]>scope["end"]:
+        raise ValueError("Start date must be before end date.")
+    return accounts,scope
 
 def scan_worker(cfg,scope,demo):
     n=cfg["network"];account=cfg["account"]
@@ -94,14 +127,15 @@ def task_prompt(network, account, scope, entries=None, task_id=None):
     boundaries={
         "reddit": "Review only the signed-in user's own Reddit posts and comments. Use the profile's Posts or Comments tab.",
         "tiktok": "Review published posts and videos, liked posts or videos, and reposts. Skip comments, Stories, LIVE, moderation and drafts. Report missing tabs or controls as coverage gaps.",
-        "facebook": "Use the selected personal profile's Activity Log for its own posts and comments. For a selected post, use Move to Trash. For a selected comment, delete the exact comment on its original thread. Never empty Trash.",
-        "linkedin": "Use the signed-in personal profile's Activity section for authored feed posts and comments. Leave company Pages, reactions, articles and newsletters outside scope.",
-        "threads": "Use the signed-in Threads profile for its own threads and replies. Map replies to comment in the report. Keep a replied-to or quoted source post separate from the user's own item.",
+        "facebook": "Use the selected personal profile's Activity Log and timeline. Map the user's own identifiable shared post to repost. Only verified Likes belong in the like category. For approved posts and shares use Move to Trash; never empty Trash.",
+        "linkedin": "Use the signed-in personal profile's Activity section. A native repost or a repost with the user's added thoughts belongs in repost. The like category is for the Like reaction only. Leave company Pages, articles and newsletters outside scope.",
+        "threads": "Use the signed-in Threads profile and its available Liked view. Map replies to comment and native reposts to repost. Keep authored quote posts separate from native reposts and their original sources.",
     }
     boundary=boundaries.get(network,"")
     data={"network":network,"account":account,"scope":scope}
     if entries is None:
-        purpose=("Run the included skill in scan-only mode. Read accessible history within the selected scope and make zero account changes. "
+        purpose=("Wait for the user to say Start scan after selecting their accounts and criteria. Preparing or copying this task is not that instruction. "
+                 "Then run the included skill in scan-only mode. Read accessible history within the selected scope and make zero account changes. "
                  "Include reviewed own activity, including no-match entries. Exclude DMs, private chats, drafts and moderation. "
                  "Save a JSON file named "+network+"-scan.json for import into Social Cleanup. "
                  "Set coverage to an array of visible date ranges, categories, limits, and any unavailable areas. "
@@ -127,6 +161,30 @@ def task_prompt(network, account, scope, entries=None, task_id=None):
             f"## Output JSON example\n\n{json.dumps(example,ensure_ascii=False,indent=2)}\n\n"
             f"## {'Original published skill' if network in UPSTREAM_SKILLS else 'Included platform skill'}\n\n{instructions}")
 
+def prepare_scan_task(data):
+    accounts,scope=validate_scan_request(data)
+    selected=[{"network":a["network"],"account":a["account"].strip(),
+               "kinds":platform_scope(a["network"],scope)["kinds"]} for a in accounts]
+    preflight=(
+        "# Social Cleanup — Selected read-only scans\n\n"
+        "Wait for the user to say Start scan after selecting the accounts and criteria. "
+        "Opening Social Cleanup and preparing this task leave the agent waiting. "
+        "Use only visible browser or computer controls on the selected platforms and in Social Cleanup. "
+        "Before reading activity, verify the signed-in profile on every selected platform. "
+        "If any account is signed out or mismatched, show the affected platform and wait for the user to sign in or switch. "
+        "Start reading activity after the user has signed into the requested accounts. "
+        "Use the per-account scope below. Make zero changes on social platforms. "
+        "If an activity category cannot be verified on screen, record a coverage gap. "
+        "Save one matching JSON scan file per selected account. "
+        "If the Social Cleanup window and file chooser are available, close the task dialog with Done, use Import scan report on each matching account card, "
+        "select Build report, and show the resulting report. Otherwise return the scan files with their account names. "
+        "Stop at the report. This task never authorizes cleanup actions.\n\n"
+        "## Accounts and activity types to verify\n\n"
+        + json.dumps(selected,ensure_ascii=False,indent=2)
+    )
+    tasks=[task_prompt(a["network"],a["account"],scope) for a in selected]
+    return {"task":"\n\n---\n\n".join([preflight,*tasks]),"accounts":selected}
+
 class Workspace:
     def __init__(self):
         self.lock=threading.RLock()
@@ -147,23 +205,7 @@ class Workspace:
         with self.lock:
             return {k:getattr(self,k) for k in ("run","state","rows","coverage","receipt","demo","scope")}
     def start(self,data):
-        accounts=data.get("accounts",[])
-        scope=data.get("scope",{})
-        if not isinstance(accounts,list) or not 1<=len(accounts)<=len(CATALOG):
-            raise ValueError(f"Choose between one and {len(CATALOG)} accounts.")
-        if any(a.get("network") not in CATALOG or not account_key(a["network"],a.get("account")) for a in accounts):
-            raise ValueError("Each selected network needs an account handle.")
-        if len({a["network"] for a in accounts})!=len(accounts):
-            raise ValueError("Choose one account per network for this run.")
-        if not scope.get("kinds") or not set(scope["kinds"])<=set(CATEGORIES):
-            raise ValueError("Choose at least one supported content type.")
-        for a in accounts:
-            platform_scope(a["network"],scope)
-        if not scope.get("reasons") or not set(scope["reasons"])<=set(REASONS):
-            raise ValueError("Choose at least one review reason.")
-        for k in ("start","end"):
-            if scope.get(k) and not date_value(scope[k]):raise ValueError("Invalid date range.")
-        if scope.get("start") and scope.get("end") and scope["start"]>scope["end"]:raise ValueError("Start date must be before end date.")
+        accounts,scope=validate_scan_request(data)
         with self.lock:
             if self.state=="scanning":raise ValueError("Wait for the current report to finish importing.")
             self.reset()

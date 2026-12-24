@@ -17,6 +17,7 @@ try:
         page.goto(server.address+"/#"+server.token)
         page.get_by_role("button",name="Try demo").wait_for()
         page.get_by_text("Sign in before scanning a real account",exact=True).wait_for()
+        assert page.get_by_role("button",name="Prepare scan task",exact=True).is_disabled()
         page.screenshot(path="setup-check.png")
         page.get_by_role("button",name="Try demo").click()
         page.get_by_role("heading",name="Review findings").wait_for()
@@ -42,11 +43,11 @@ try:
         cases=[
             ("reddit","Reddit","u/sample","comment","https://www.reddit.com/r/example/comments/abc/title/def/"),
             ("tiktok","TikTok","@sample","repost","https://www.tiktok.com/@creator/video/123"),
-            ("facebook","Facebook","river.sample","post","https://www.facebook.com/river.sample/posts/345"),
-            ("linkedin","LinkedIn","sample-professional","comment","https://www.linkedin.com/feed/update/urn:li:activity:456/?commentUrn=urn:li:comment:123"),
-            ("threads","Threads","@sample.thread","comment","https://www.threads.com/@sample.thread/post/456"),
+            ("facebook","Facebook","river.sample","repost","https://www.facebook.com/river.sample/posts/345"),
+            ("linkedin","LinkedIn","sample-professional","like","https://www.linkedin.com/feed/update/urn:li:activity:456/"),
+            ("threads","Threads","@sample.thread","repost","https://www.threads.com/@example/post/456"),
         ]
-        page.get_by_role("checkbox",name="Reposts",exact=True).check()
+        page.get_by_role("checkbox",name="Reposts & shares",exact=True).check()
         for network,name,account,kind,link in cases:
             page.locator(f'input[data-account="{network}"]').check()
             card=page.locator("article.account").filter(has=page.locator(f'input[data-account="{network}"]'))
@@ -60,6 +61,14 @@ try:
                   "items":[{"type":kind,"source_id":"123","text":"Everyone go spam their inbox.","date":"2025-01-20","url":link}]}
             page.locator(f'input[data-upload="{network}"]').set_input_files({"name":network+"-scan.json","mimeType":"application/json","buffer":json.dumps(scan).encode()})
             page.get_by_text(network+"-scan.json",exact=True).wait_for()
+        page.get_by_role("button",name="Prepare scan task",exact=True).click()
+        page.get_by_role("heading",name="Prepare a read-only scan",exact=True).wait_for()
+        page.get_by_text("Sign into every selected account",exact=True).wait_for()
+        scan_task=page.get_by_role("textbox",name="Cleanup skill instructions").input_value()
+        assert "say Start scan" in scan_task and "Stop at the report" in scan_task
+        for network,name,account,kind,link in cases:
+            assert account in scan_task and network+"-scan.json" in scan_task
+        page.get_by_role("button",name="Done",exact=True).click()
         page.get_by_role("button",name="Build report").click()
         page.get_by_role("heading",name="Review findings").wait_for()
         for _,name,_,kind,_ in cases:

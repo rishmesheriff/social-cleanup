@@ -8,7 +8,7 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from catalog import ROOT, CATALOG, account_key
-from engine import Workspace, task_prompt
+from engine import Workspace, prepare_scan_task, task_prompt
 
 class Server(ThreadingHTTPServer):
     daemon_threads=True
@@ -61,6 +61,7 @@ class Handler(BaseHTTPRequestHandler):
             data=json.loads(self.rfile.read(length))
             w=self.server.workspace
             if self.path=="/api/scan":result=w.start(data)
+            elif self.path=="/api/run-scan-task":result=prepare_scan_task(data)
             elif self.path=="/api/approval":result=w.approve(data["run"],data["ids"])
             elif self.path=="/api/confirm":result=w.confirm(data["handle"])
             elif self.path=="/api/receipt":result=w.import_receipt(data)

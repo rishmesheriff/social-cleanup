@@ -3,7 +3,7 @@ import json
 import time
 import unittest
 from archive import read_archive, safe_link
-from engine import Workspace, task_prompt
+from engine import Workspace, prepare_scan_task, task_prompt
 
 def wait(w):
     for _ in range(200):
@@ -69,9 +69,9 @@ class Tests(unittest.TestCase):
         cases=[
             ("reddit","u/sample","/user/sample","comment","like","https://www.reddit.com/r/example/comments/abc/example/def/"),
             ("tiktok","@sample","sample","repost","comment","https://www.tiktok.com/@creator/video/123"),
-            ("facebook","@sample","sample","post","like","https://www.facebook.com/sample/posts/123"),
-            ("linkedin","in/sample/","sample","comment","like","https://www.linkedin.com/feed/update/urn:li:activity:456/?commentUrn=urn:li:comment:123"),
-            ("threads","@sample","sample","comment","like","https://www.threads.com/@sample/post/123"),
+            ("facebook","@sample","sample","post","save","https://www.facebook.com/sample/posts/123"),
+            ("linkedin","in/sample/","sample","comment","save","https://www.linkedin.com/feed/update/urn:li:activity:456/?commentUrn=urn:li:comment:123"),
+            ("threads","@sample","sample","comment","save","https://www.threads.com/@sample/post/123"),
         ]
         accounts=[]
         for n,account,reported,kind,excluded,link in cases:
@@ -80,7 +80,7 @@ class Tests(unittest.TestCase):
             ]}
             file={"name":n+"-scan.json","data":base64.b64encode(json.dumps(data).encode()).decode()}
             accounts.append({"network":n,"account":account,"files":[file]})
-        scope={"kinds":["comment","like","post","repost"],"reasons":["harassment"]}
+        scope={"kinds":["comment","like","post","repost","save"],"reasons":["harassment"]}
         with self.assertRaisesRegex(ValueError,"Reddit"):
             task_prompt("reddit","u/sample",{"kinds":["like"]})
         with self.assertRaisesRegex(ValueError,"TikTok"):
@@ -106,6 +106,41 @@ class Tests(unittest.TestCase):
                 if other["network"]!=row["network"]:
                     self.assertNotIn(other["url"],tasks[row["network"]])
             self.assertIn(row["action"],tasks[row["network"]])
+
+    def test_likes_and_reposts_run_as_read_only_and_remain_separate(self):
+        accounts=[
+            {"network":"facebook","account":"sample.fb"},
+            {"network":"linkedin","account":"sample-li"},
+            {"network":"threads","account":"@sample.thread"},
+        ]
+        scope={"kinds":["like","repost"],"reasons":["harassment"]}
+        result=prepare_scan_task({"accounts":accounts,"scope":scope})
+        self.assertEqual([a["kinds"] for a in result["accounts"]],[["like","repost"]]*3)
+        self.assertIn("verify the signed-in profile on every selected platform",result["task"])
+        self.assertIn("say Start scan after selecting",result["task"])
+        self.assertIn("Stop at the report",result["task"])
+        for account in accounts:
+            self.assertIn(account["account"],result["task"])
+            self.assertIn(account["network"]+"-scan.json",result["task"])
+            report={"format":"social-cleanup-scan-v1",**account,"items":[
+                {"source_id":"same-source","type":kind,"text":"Sample item"}
+                for kind in ("post","comment","like","repost")
+            ]}
+            account["files"]=[{"name":"activity.json","data":base64.b64encode(json.dumps(report).encode()).decode()}]
+        w=Workspace()
+        w.start({"accounts":accounts,"scope":scope});wait(w)
+        self.assertEqual(len(w.rows),6)
+        self.assertEqual({a["kind"] for a in w.rows},{"like","repost"})
+        self.assertEqual(w.receipt,[])
+        approved=[row for row in w.rows if row["kind"]=="repost"]
+        self.assertEqual({r["action"] for r in approved},{"Move shared post to Trash","Remove repost","Undo repost"})
+        w.confirm(w.approve(w.run,[row["id"] for row in approved])["handle"])
+        self.assertEqual(len(w.receipt),3)
+        for task in w.pending_tasks():
+            selected=next(row for row in approved if row["network"]==task["network"])
+            unselected=next(row for row in w.rows if row["network"]==task["network"] and row["kind"]=="like")
+            self.assertIn(selected["id"],task["task"])
+            self.assertNotIn(unselected["id"],task["task"])
 
     def test_screen_report_rejects_wrong_account(self):
         data={"format":"social-cleanup-scan-v1","network":"x","account":"@wrong","items":[{"type":"comment","text":"sample"}]}

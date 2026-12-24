@@ -10,21 +10,22 @@ NETWORKS = [
     ("x", "X / Twitter", "X", "#101828", "posts, replies, likes, reposts", "https://x.com/"),
     ("reddit", "Reddit", "R", "#c83200", "your posts and comments", "https://www.reddit.com/"),
     ("tiktok", "TikTok", "TT", "#242336", "published posts, videos, likes, reposts", "https://www.tiktok.com/"),
-    ("facebook", "Facebook", "f", "#145fc9", "your posts and comments", "https://www.facebook.com/"),
-    ("linkedin", "LinkedIn", "in", "#0a639c", "your posts and comments", "https://www.linkedin.com/"),
-    ("threads", "Threads", "Th", "#252525", "your posts and replies", "https://www.threads.com/"),
+    ("facebook", "Facebook", "f", "#145fc9", "posts, comments, likes, shares", "https://www.facebook.com/"),
+    ("linkedin", "LinkedIn", "in", "#0a639c", "posts, comments, likes, reposts", "https://www.linkedin.com/"),
+    ("threads", "Threads", "Th", "#252525", "posts, replies, likes, reposts", "https://www.threads.com/"),
 ]
 CATALOG = {n[0]: dict(zip(("id","name","icon","color","types","url"),n)) for n in NETWORKS}
 CATEGORIES = ("post", "comment", "like", "repost", "video", "save")
-LIMITED_KINDS = {n: ("post","comment") for n in ("reddit","facebook","linkedin","threads")}
+LIMITED_KINDS = {n: ("post","comment","like","repost") for n in ("facebook","linkedin","threads")}
+LIMITED_KINDS["reddit"] = ("post","comment")
 LIMITED_KINDS["tiktok"] = ("post","video","like","repost")
 UPSTREAM_SKILLS = {"instagram","youtube","x","tiktok"}
 PROFILE_HINTS = {
     "reddit":"Scan your own profile’s Posts and Comments tabs.",
     "tiktok":"Published posts and videos, likes, and reposts. A missing browser control is reported as a coverage gap.",
-    "facebook":"Use your personal profile’s Activity Log for posts and comments.",
-    "linkedin":"Use Activity on your personal profile for posts and comments.",
-    "threads":"Use the Threads and Replies tabs on your own profile.",
+    "facebook":"Use your personal profile’s Activity Log and timeline. The Reposts & shares option includes shares you posted.",
+    "linkedin":"Use your personal profile’s Activity section. The Likes option covers the Like reaction.",
+    "threads":"Use your profile tabs for posts, replies, and reposts. Look in the web menu for liked posts.",
 }
 for network, platform in CATALOG.items():
     platform["kinds"] = LIMITED_KINDS.get(network, CATEGORIES)
@@ -36,7 +37,8 @@ for network, platform in CATALOG.items():
     )
 REASONS = ("harassment", "threat", "identity", "privacy", "keywords")
 ACTIONS = {"post":"Delete post","comment":"Delete comment","video":"Delete video","like":"Remove like","repost":"Undo repost","save":"Remove save"}
-ACTION_OVERRIDES = {("facebook","post"):"Move post to Trash",("threads","comment"):"Delete reply"}
+ACTION_OVERRIDES = {("facebook","post"):"Move post to Trash",("facebook","repost"):"Move shared post to Trash",
+                    ("linkedin","repost"):"Remove repost",("threads","comment"):"Delete reply"}
 PATTERNS = {
     "harassment": (r"\b(?:go spam|everyone spam|go harass|quit posting|you(?:'re| are) (?:disgusting|worthless|a loser|a pathetic idiot)|mocking (?:a stranger's|someone's) accent)\b", "Possible targeted insult or encouragement of harassment."),
     "threat": (r"\b(?:i(?:'ll| will) kill you|i(?:'ll| will) hurt you|you deserve to die|go kill yourself|find and hurt)\b", "Potential threat or encouragement of harm."),

@@ -6,6 +6,8 @@
 
 Start with **Try demo** if you want to learn the workflow using fictional accounts. All screenshots below use fictional data. The approval and results screens show simulated actions.
 
+In Codex, **Use Social Cleanup** opens setup when [the launcher skill is installed](installation.md#use-the-launcher-skill-in-codex). Make your selections there and say **Start scan**. You can also use the app's **Prepare scan task** button to hand the task to a browser-capable agent that waits for the same instruction.
+
 ## 1. Choose the accounts and scope
 
 1. Open **New scan** and select the platforms you want to review.
@@ -19,13 +21,13 @@ If you set a date range, items with unknown activity dates are excluded and note
 ## 2. Run each read-only scan
 
 1. Sign into each selected platform **in the browser profile your agent controls**. Switch to the exact profile or channel you entered in the app.
-2. For each account, choose **Open scan task**. Use **Copy instructions** or **Download task** to give the task to your browser-capable agent.
-3. Run the task with that agent. It checks the signed-in identity, reads the visible activity and produces a JSON scan file for that account. A scan makes zero account changes.
-4. Save the JSON file and choose **Import scan report** in the matching account card. Repeat for the selected accounts, then choose **Build report**.
+2. Say **Start scan** in Codex once you’re happy with the selection. For a manual handoff, choose **Prepare scan task**, then use **Copy instructions** or **Download task** to give it to your browser-capable agent. Say **Start scan** there when ready. For an individual account task, use **Open scan task** on its card.
+3. The agent waits for your instruction, checks the signed-in identity on every selected platform, then reads the visible activity and saves one JSON scan file per account. A scan makes zero account changes.
+4. An agent that can control this app can import the files and choose **Build report** for you. To import them yourself, close the task dialog and choose **Import scan report** on each matching account card. Then choose **Build report**.
 
-If the agent asks you to sign in, use the platform’s own sign-in page, then resume. If an account is unavailable, you can deselect it and build a report for the files you already have.
+If the agent asks you to sign in, use the platform’s own sign-in page, then resume. If you want to proceed with fewer accounts, change the selection and run the updated scan task.
 
-![The scan-task dialog names the fictional account, reminds the user to sign in, and offers Copy instructions and Download task.](scan-task.png)
+![The Prepare scan task dialog lists three fictional accounts and their selected activity types, with sign-in, copy and download controls.](scan-task.png)
 
 ## 3. Build the report and review findings
 
@@ -47,7 +49,7 @@ If the agent asks you to sign in, use the platform’s own sign-in page, then re
 
 ### Understand coverage
 
-Open **Scan coverage** to see what each scan actually reached. Platforms can hide older activity, omit media or provide only excerpts. A partial view supports conclusions about the items it returned. The report records gaps for anything outside that view. For example, the current TikTok workflow focuses on published posts and videos, likes and reposts. Facebook, LinkedIn and Threads focus on authored personal-profile activity.
+Open **Scan coverage** to see what each scan actually reached. Platforms can hide older activity, omit media or provide only excerpts. The report records those gaps. On Facebook and LinkedIn, the **Likes** option means the Like reaction specifically. **Reposts & shares** covers identifiable personal-profile shares on Facebook, reposts on LinkedIn and native reposts on Threads. If the site exposes an item’s original posting date but leaves your interaction date unavailable, the report can show the original date as context.
 
 ## 4. Review individual actions
 
@@ -55,7 +57,7 @@ Open **Scan coverage** to see what each scan actually reached. Platforms can hid
 2. Choose **Review actions**. Check the account, selected item and exact verb. Use **Remove** to drop an item or **Cancel** to return to the report.
 3. Choose **Prepare approved tasks**. Social Cleanup prepares one task per selected account. Each task carries only its approved items.
 
-Deleting authored content can be permanent. **Remove like** and **Undo repost** apply to your interaction with the original item. Facebook’s **Move post to Trash** applies when the platform offers that control.
+Deleting authored content can be permanent. A like or repost action applies to your own interaction with the original item. Facebook’s **Move shared post to Trash** applies to the share you published when the site offers that control. Removing a LinkedIn repost that includes your thoughts removes the text you added with it.
 
 ![The demo approval screen shows two selected items and the exact action for each, with a Remove control per row.](approval.png)
 

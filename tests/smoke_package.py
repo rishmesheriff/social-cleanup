@@ -20,6 +20,10 @@ try:
     networks=("instagram","youtube","x","reddit","tiktok","facebook","linkedin","threads")
     assert {p["id"] for p in api("catalog")}==set(networks)
     assert opener.open(address).status==200
+    prepared=api("run-scan-task",{"accounts":[{"network":n,"account":"@demo"} for n in networks[-3:]],
+                                  "scope":{"kinds":["like","repost"],"reasons":["harassment"]}})
+    assert [a["kinds"] for a in prepared["accounts"]]==[["like","repost"]]*3
+    assert "Stop at the report" in prepared["task"] and api("state")["state"]=="idle"
     api("scan",{"demo":True,"accounts":[{"network":n,"account":"@demo"} for n in networks],"scope":{"kinds":["post","comment","like","video","repost"],"reasons":["harassment","threat","identity"]}})
     for _ in range(50):
         report=api("state")

@@ -7,7 +7,7 @@ const escapeHTML=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const E=escapeHTML;
 let catalog=[], accounts={}, snapshot={state:"idle",rows:[],coverage:[],receipt:[]}, page="setup", reportMode="inbox";
 let selection=new Set(), inspected="", filter="flagged", networkFilter="all", query="", month="", offset=0, approval=null, poll=null, busy=false, skillTask=null;
-const kindNames={comment:"Comments & replies",post:"Posts & captions",like:"Likes",video:"Videos & Shorts",repost:"Reposts",save:"Saves"};
+const kindNames={comment:"Comments & replies",post:"Posts & captions",like:"Likes",video:"Videos & Shorts",repost:"Reposts & shares",save:"Saves"};
 const reasonNames={harassment:"Targeted harassment",threat:"Threats & harm",identity:"Identity attacks",privacy:"Personal information",keywords:"Custom keywords"};
 const scope={kinds:["comment","post","like"],reasons:["harassment","threat","identity"],start:"",end:"",keywords:""};
 function notice(msg){toast.textContent=msg;toast.classList.add("show");clearTimeout(notice.timer);notice.timer=setTimeout(()=>toast.classList.remove("show"),5000)}
@@ -23,6 +23,7 @@ function header(title,desc,extra=""){return '<header class="page-head"><div><h1>
 function go(next){page=next;document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b.dataset.page===page));render();main.focus({preventScroll:true})}
 function download(name,data,type="application/json"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function clearSelection(){selection.clear();approval=null}
+function selectedAccounts(){return Object.values(accounts).filter(a=>a.selected)}
 function render(){
   if(page==="setup")return setup();
   if(page==="report")return report();
@@ -31,8 +32,8 @@ function render(){
   if(page==="settings")return settings();
 }
 function setup(){
-  const selected=Object.values(accounts).filter(a=>a.selected);
-  main.innerHTML=header("Choose what to scan","Set your scope, run the cleanup skills, and bring their reports back here.",btn("Try demo","secondary","demo"))+
+  const selected=selectedAccounts(),ready=selected.length>0&&selected.every(a=>a.files.length);
+  main.innerHTML=header("Choose what to scan","Pick your accounts and activity, then tell your agent “Start scan.”",btn("Try demo","secondary","demo")+btn("Prepare scan task","primary","run-scan",selected.length?"":"disabled"))+
   '<div class="trust-banner"><span class="trust-icon">✓</span><div><strong>Sign in before scanning a real account</strong><span>Sign into each selected platform in the browser profile your agent controls. Switch to the exact account or channel you want to scan. The demo works without signing in.</span></div></div>'+
   '<div class="setup-grid"><section class="panel"><div class="panel-title"><h2>Accounts</h2><span class="muted">'+selected.length+' of '+catalog.length+' selected</span></div><div class="accounts">'+catalog.map(c=>{
     const a=accounts[c.id];
@@ -40,7 +41,7 @@ function setup(){
     (a.selected?'<div class="account-fields"><label>Account handle or channel name<input data-field="account" data-net="'+c.id+'" placeholder="'+(c.id==="reddit"?"u/youraccount":"@youraccount")+'" value="'+E(a.account)+'"></label>'+
     '<div class="field-actions">'+btn("Open scan task","secondary","skill",'data-net="'+c.id+'"')+'<a class="text-link" href="'+E(c.url)+'" target="_blank" rel="noreferrer">Open '+E(c.name)+'</a></div>'+(c.hint?'<p class="hint">'+E(c.hint)+'</p>':"")+
     '<label class="file-box"><strong>'+(a.files.length?E(a.files.map(f=>f.name).join(", ")):"Import scan report")+'</strong><small>Choose the JSON report from your agent or local activity files.</small><input type="file" data-upload="'+c.id+'" multiple accept=".zip,.json,.js,.csv"></label></div>':"")+'</article>';
-  }).join("")+'</div></section><section class="panel scope"><div class="panel-title"><h2>Scan scope</h2></div><fieldset><legend>Activity types</legend>'+Object.entries(kindNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="kinds" value="'+k+'" '+(scope.kinds.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'</fieldset><fieldset><legend>Date range</legend><div class="date-grid"><label>From<input type="date" data-scope="start" value="'+E(scope.start)+'"></label><label>To<input type="date" data-scope="end" value="'+E(scope.end)+'"></label></div><p class="hint">Leave blank for all accessible dates.</p></fieldset><fieldset><legend>Look for</legend>'+Object.entries(reasonNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="reasons" value="'+k+'" '+(scope.reasons.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'<input data-scope="keywords" placeholder="Comma-separated words" value="'+E(scope.keywords)+'" '+(!scope.reasons.includes("keywords")?"hidden":"")+'></fieldset><div class="scope-end"><p class="hint">Local text review. Media and unclear context may need human review.</p>'+btn("Build report","primary wide","start",selected.length?"":"disabled")+'</div></section></div>';
+  }).join("")+'</div></section><section class="panel scope"><div class="panel-title"><h2>Scan scope</h2></div><fieldset><legend>Activity types</legend>'+Object.entries(kindNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="kinds" value="'+k+'" '+(scope.kinds.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'</fieldset><fieldset><legend>Date range</legend><div class="date-grid"><label>From<input type="date" data-scope="start" value="'+E(scope.start)+'"></label><label>To<input type="date" data-scope="end" value="'+E(scope.end)+'"></label></div><p class="hint">Leave blank for all accessible dates.</p></fieldset><fieldset><legend>Look for</legend>'+Object.entries(reasonNames).map(([k,v])=>'<label class="checkline"><input type="checkbox" data-scope="reasons" value="'+k+'" '+(scope.reasons.includes(k)?"checked":"")+'>'+v+'</label>').join("")+'<input data-scope="keywords" placeholder="Comma-separated words" value="'+E(scope.keywords)+'" '+(!scope.reasons.includes("keywords")?"hidden":"")+'></fieldset><div class="scope-end"><p class="hint">'+(ready?"Scan files are ready to review.":"Import a scan file for each selected account to build the report.")+'</p>'+btn("Build report",ready?"primary wide":"secondary wide","start",ready?"":"disabled")+'</div></section></div>';
 }
 async function fileLoad(input){
   const a=accounts[input.dataset.upload];a.files=[];
@@ -100,7 +101,7 @@ function timeline(){
 function confirmPage(){
   if(!approval)return go("report");
   const entries=approval.items;
-  const includesTrash=entries.some(r=>r.network==="facebook"&&r.kind==="post");
+  const includesTrash=entries.some(r=>r.network==="facebook"&&["post","repost"].includes(r.kind));
   main.innerHTML=header("Review "+entries.length+" action"+(entries.length===1?"":"s"),"Nothing has changed yet.",btn("Back to report","secondary","back"))+
   '<section class="panel approval-list">'+entries.map(r=>'<div class="approval-row">'+mark(r.network)+'<div><strong>'+E(r.account)+'</strong><small>'+E(meta(r.network).name)+'</small></div><span class="pill teal">'+E(r.action)+'</span><p>'+E(r.text.slice(0,250)||"Evidence unavailable")+'</p>'+btn("Remove","secondary","remove",'data-id="'+r.id+'"')+'</div>').join("")+'</section>'+
   '<div class="warning"><strong>Review the consequences.</strong> Deleting authored content may be permanent. Removing a like affects your interaction. '+(includesTrash?"Facebook keeps posts in Trash for up to 30 days. The approved action moves the post to Trash. ":"")+(snapshot.demo?"":"Approval prepares a screen-control task. Run it in your browser-capable agent.")+'</div><footer class="selection-footer"><div><strong>'+(snapshot.rows.length-entries.length)+' items outside selection</strong><span>'+ (snapshot.demo?"Demo workspace":"Only the selected items are included in the task")+'</span></div><div class="footer-actions">'+btn("Cancel","secondary","back")+btn(snapshot.demo?"Confirm "+entries.length+" selected action"+(entries.length===1?"":"s"):"Prepare approved tasks","danger","confirm")+'</div></footer>';
@@ -144,10 +145,14 @@ function watch(){
     }catch(e){clearInterval(poll);notice(e.message)}
   },600);
 }
-function showTask(title,filename,task,network,account){
+function showTask(title,filename,task,network,account,targets=[]){
   skillTask={filename,task};
   document.querySelector("#skill-task")?.remove();
-  main.insertAdjacentHTML("beforeend",'<dialog id="skill-task"><h2>'+E(title)+'</h2><p><strong>Before you run this task, sign into '+E(meta(network).name)+' as '+E(account)+'</strong> in the browser profile your agent controls.</p><p>Copy these instructions into the agent or download and attach the task.</p><textarea readonly rows="13" aria-label="Cleanup skill instructions">'+E(task)+'</textarea><div class="field-actions">'+btn("Copy instructions","primary","copy-task")+btn("Download task","secondary","download-task")+btn("Done","secondary","close-task")+'</div></dialog>');
+  const signIn=targets.length
+    ?'<p><strong>Sign into every selected account</strong> in the browser profile your agent controls. The agent checks access before reading activity.</p><ul class="scan-targets">'+targets.map(t=>'<li><strong>'+E(meta(t.network).name)+' · '+E(t.account)+'</strong><span>'+E(t.kinds.map(k=>kindNames[k]).join(", "))+'</span></li>').join("")+'</ul>'
+    :'<p><strong>Before you run this task, sign into '+E(meta(network).name)+' as '+E(account)+'</strong> in the browser profile your agent controls.</p>';
+  const handoff=targets.length?"Give this task to your browser-capable agent. Say “Start scan” when your selections are final. Import the resulting JSON files here to build the report.":"Copy these instructions into the agent or download and attach the task.";
+  main.insertAdjacentHTML("beforeend",'<dialog id="skill-task"><h2>'+E(title)+'</h2>'+signIn+'<p>'+E(handoff)+'</p><textarea readonly rows="'+(targets.length?6:13)+'" aria-label="Cleanup skill instructions">'+E(task)+'</textarea><div class="field-actions">'+btn("Copy instructions","primary","copy-task")+btn("Download task","secondary","download-task")+btn("Done","secondary","close-task")+'</div></dialog>');
   document.querySelector("#skill-task").showModal();
 }
 async function loadReceipt(input){
@@ -164,6 +169,12 @@ async function action(name,el){
   try{
     switch(name){
       case "demo":return start(true);
+      case "run-scan":{
+        const selected=selectedAccounts().map(a=>({network:a.network,account:a.account.trim()}));
+        const result=await api("run-scan-task",{accounts:selected,scope});
+        showTask("Prepare a read-only scan","social-cleanup-scan-task.md",result.task,null,null,result.accounts);
+        return;
+      }
       case "start":return start(false);
       case "new":return go("setup");
       case "report":return go("report");
