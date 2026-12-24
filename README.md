@@ -12,7 +12,7 @@ A local multi-agent workspace for reviewing your Instagram, X and YouTube activi
 2. Double-click the executable. It opens a private local workspace in your default browser. Keep the small launcher window open.
 3. Choose **Try demo** to explore the full process offline.
 4. Select a real account, choose a source, check the scope and start a scan.
-5. Save a report or choose specific items by checkbox. Use **Review actions** to inspect your selection before confirming.
+5. Save a readable HTML report or JSON file, or choose specific items by checkbox. Use **Review actions** to inspect your selection before confirming.
 6. When finished, go to **Settings → Exit application**.
 
 The Windows binary is unsigned. Windows may display the publisher as unknown. A SHA-256 checksum is provided in the release.
@@ -64,12 +64,13 @@ Use selected activity JSON files or a ZIP containing supported files (maximum 40
           "date": "2025-01-20",
           "url": "https://www.youtube.com/watch?v=example",
           "source_id": "exact-comment-id",
-          "context": "Nearby conversation"
+          "context": "Nearby conversation",
+          "assessment": {"status": "context", "category": "harassment", "reason": "The surrounding conversation is needed."}
         }
       ]
     }
 
-Types are post, comment, like, repost, video and save. Unknown dates can be blank. The account must match the selected handle when supplied. Only own activity should be included. Direct messages, chats and drafts are excluded. Missing context is surfaced in the report. Archive rows remain review-first skill tasks even if a source ID is present.
+Types are post, comment, like, repost, video and save. Unknown dates can be blank. The optional assessment captures a contextual finding from the skill; the report labels it as imported evidence and requires your decision. The account must match the selected handle when supplied. Only own activity should be included. Direct messages, chats and drafts are excluded. Missing context is surfaced in the report. Archive rows remain review-first skill tasks even if a source ID is present.
 
 ### Advanced official API mode
 

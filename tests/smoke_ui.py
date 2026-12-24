@@ -20,6 +20,9 @@ try:
         page.get_by_role("heading",name="Review findings").wait_for()
         assert "120 reviewed" in page.locator(".page-head").inner_text()
         assert page.locator("input[data-row]:checked").count()==0
+        with page.expect_download() as exported:
+            page.get_by_role("button",name="Save report").first.click()
+        assert exported.value.suggested_filename=="social-cleanup-report.html"
         page.locator(".result-list input[data-row]").first.check()
         page.locator(".result-list input[data-row]").last.check()
         page.screenshot(path="inbox-check.png")

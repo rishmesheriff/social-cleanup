@@ -77,8 +77,12 @@ def standard_rows(data, network, account):
             continue
         content=d.get("text",d.get("content",d.get("comment",d.get("title",""))))
         if k in CATEGORIES and isinstance(content,str):
-            rows.append(make_row(network,account,k,content,d.get("date",d.get("timestamp","")),
-                         d.get("url",""),d.get("source_id",d.get("id","")),d.get("context","")))
+            row=make_row(network,account,k,content,d.get("date",d.get("timestamp","")),
+                         d.get("url",""),d.get("source_id",d.get("id","")),d.get("context",""))
+            assessment=d.get("assessment")
+            if isinstance(assessment,dict) and assessment.get("status") in ("flagged","context","keep"):
+                row["assessment"]={"status":assessment["status"],"category":str(assessment.get("category",""))[:80],"reason":str(assessment.get("reason",""))[:1500]}
+            rows.append(row)
     return rows
 
 def extract_file(name,raw,network,account):

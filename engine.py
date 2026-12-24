@@ -52,6 +52,11 @@ def scan_worker(cfg,scope,demo):
             day=row["date"][:10]
             if scope.get("start") and day<scope["start"] or scope.get("end") and day>scope["end"]:continue
             state,label,why=review(row["text"],scope["reasons"],scope.get("keywords",""),unavailable=not row["text"].strip())
+            a=row.get("assessment",{})
+            if a.get("status")=="flagged" and a.get("category") in scope["reasons"] and a.get("reason") and row["text"].strip():
+                state,label,why="flagged",a["category"].title(),"Imported skill finding: "+a["reason"]
+            elif a.get("status")=="context" and a.get("reason") and state!="flagged":
+                state,label,why="context","Needs context","Imported skill finding: "+a["reason"]
             row.update(state=state,label=label,reason=why,action=ACTIONS[row["kind"]])
             result[row["id"]]=row
         if any(not r["date"] for r in rows) and (scope.get("start") or scope.get("end")):
@@ -65,7 +70,8 @@ def task_prompt(network, account, scope, entries=None):
     purpose = ("SCAN ONLY. Confirm the signed-in account and read accessible history using permitted visible controls. "
         "Review according to the skill; never mutate anything. Export a single JSON object with items containing "
         "network, account, type (post/comment/like/repost/video/save), text, date (ISO 8601 if known), "
-        "url (exact original permalink), source_id (stable ID if available), and context. "
+        "url (exact original permalink), source_id (stable ID if available), context, and assessment with status "
+        "(flagged/context/keep), category (harassment/threat/identity/privacy/keywords) and a concise evidence-based reason. "
         "Only include your own activity; leave out DMs, drafts and private chats. Tell me which categories were inaccessible."
         if entries is None else
         "REVIEW-FIRST EXECUTION. The user has staged only the entries listed below in Social Cleanup. "

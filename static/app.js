@@ -61,6 +61,11 @@ function rowList(){
 }
 function tags(state){return {flagged:"Flagged",context:"Needs context",keep:"No match"}[state]||state}
 function outcome(id){return snapshot.receipt.find(o=>o.id===id)}
+function saveHTML(){
+  const coverage=snapshot.coverage.map(c=>'<h3>'+E(meta(c.network).name)+' · '+E(c.account)+'</h3><ul>'+c.notes.map(n=>'<li>'+E(n)+'</li>').join('')+'</ul>').join('');
+  const rows=snapshot.rows.map(r=>'<tr><td>'+E(meta(r.network).name)+'<br>'+E(r.account)+'</td><td>'+E(r.date?.slice(0,10)||'Unknown')+'</td><td>'+E(r.kind)+'</td><td>'+E(r.text||'Evidence unavailable')+'</td><td>'+E(tags(r.state))+'<br>'+E(r.reason)+'</td><td>'+E(r.action)+'</td></tr>').join('');
+  download('social-cleanup-report.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Social Cleanup report</title><style>body{font:15px system-ui;color:#152232;max-width:1250px;margin:30px auto;padding:0 20px}h1{color:#00685a}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px;border-bottom:1px solid #dce3e7;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#e7f4ef}td:nth-child(4){width:32%}@media print{body{margin:0}tr{break-inside:avoid}}</style><h1>Social Cleanup report</h1><p>'+snapshot.rows.length+' reviewed · '+snapshot.rows.filter(r=>r.state==='flagged').length+' flagged · '+snapshot.rows.filter(r=>r.state==='context').length+' need context</p><p>Generated locally. Suggested actions require individual review and approval.</p><h2>Scan coverage</h2>'+coverage+'<h2>Findings</h2><table><thead><tr><th>Account</th><th>Date</th><th>Type</th><th>Content</th><th>Finding</th><th>Proposed action</th></tr></thead><tbody>'+rows+'</tbody></table></html>','text/html');
+}
 function report(){
   if(snapshot.state==="scanning"||snapshot.state==="executing")return loading();
   if(snapshot.state==="idle")return empty("Your reports","A new scan creates the first report.","Start a scan","new");
@@ -71,7 +76,7 @@ function report(){
   const detail=snapshot.rows.find(r=>r.id===inspected);
   const hidden=selected.filter(r=>!rows.includes(r)).length;
   const countsByAction={};selected.forEach(r=>countsByAction[r.action]=(countsByAction[r.action]||0)+1);
-  main.innerHTML=header("Review findings",snapshot.rows.length+" reviewed across "+snapshot.coverage.length+" accounts · "+snapshot.receipt.filter(r=>r.status==="verified").length+" verified actions"+(snapshot.demo?" · Demo data":""),btn("Save report","secondary","export"))+
+  main.innerHTML=header("Review findings",snapshot.rows.length+" reviewed across "+snapshot.coverage.length+" accounts · "+snapshot.receipt.filter(r=>r.status==="verified").length+" verified actions"+(snapshot.demo?" · Demo data":""),btn("Save JSON","secondary","export-json")+btn("Save report","secondary","export"))+
   '<div class="report-toolbar"><div class="tabs" aria-label="Finding status">'+[["flagged","Flagged "+counts.flagged],["context","Needs context "+counts.context],["keep","No match "+counts.keep],["all","All "+snapshot.rows.length]].map(([k,v])=>'<button type="button" data-filter="'+k+'" class="'+(filter===k?"active":"")+'">'+v+'</button>').join("")+'</div><div class="view-switch"><button data-view="inbox" class="'+(reportMode==="inbox"?"active":"")+'">▤ Inbox</button><button data-view="timeline" class="'+(reportMode==="timeline"?"active":"")+'">▥ Timeline</button></div></div>'+
   '<div class="filters"><label class="search"><span>⌕</span><input data-query placeholder="Search findings…" value="'+E(query)+'" aria-label="Search findings"></label><select data-network-filter aria-label="Filter network"><option value="all">All accounts</option>'+snapshot.coverage.map(c=>'<option value="'+E(c.network)+'" '+(networkFilter===c.network?"selected":"")+'>'+E(meta(c.network).name)+'</option>').join("")+'</select>'+(month?btn("Clear month "+month,"secondary","month-clear"):"")+'<button class="coverage-link" data-action="coverage">Scan coverage ↗</button></div>'+
   (reportMode==="timeline"?timeline(): "")+
@@ -153,7 +158,8 @@ async function action(name,el){
         if(busy)return;busy=true;
         try{snapshot=await api("execute",{handle:approval.handle});clearSelection();go("activity");watch()}finally{busy=false}return;
       case "stop":await api("stop",{});notice("Stopping remaining work. In-flight requests may still finish.");return;
-      case "export":download("social-cleanup-report.json",JSON.stringify({format:"social-cleanup-report-v1",demo:snapshot.demo,coverage:snapshot.coverage,items:snapshot.rows.map(({extra,principal,...r})=>r)},null,2));notice("Report saved. It may contain personal content.");return;
+      case "export":saveHTML();notice("HTML report saved. It may contain personal content.");return;
+      case "export-json":download("social-cleanup-report.json",JSON.stringify({format:"social-cleanup-report-v1",demo:snapshot.demo,coverage:snapshot.coverage,items:snapshot.rows.map(({extra,principal,...r})=>r)},null,2));notice("JSON report saved. It may contain personal content.");return;
       case "receipt":download("social-cleanup-receipt.json",JSON.stringify(snapshot.receipt,null,2));return;
       case "tasks":{const tasks=await api("tasks");for(const [n,t] of Object.entries(tasks))download(n+"-approved-cleanup.md",t,"text/markdown");return}
       case "skill":{const a=accounts[el.dataset.net];if(!a.account.trim())return notice("Enter the account handle first.");const d=await api("skill",{network:a.network,account:a.account,scope});download(a.network+"-scan-task.md",d.task,"text/markdown");notice("Scan task saved. Open it in a browser-capable agent and import the JSON report here.");return}

@@ -1,0 +1,35 @@
+"""Smoke test the built executable without a browser or live credentials."""
+from pathlib import Path
+import json
+import subprocess
+import time
+import urllib.request
+
+exe=Path("dist/SocialCleanup-Windows.exe").resolve()
+process=subprocess.Popen([str(exe),"--no-browser"],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+try:
+    assert "Social Cleanup" in process.stdout.readline()
+    url=process.stdout.readline().strip()
+    address,key=url.split("/#",1)
+    assert "Keep this window" in process.stdout.readline()
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    def api(path,data=None):
+        req=urllib.request.Request(address+"/api/"+path,headers={"X-Workspace-Key":key,"Content-Type":"application/json"},data=None if data is None else json.dumps(data).encode())
+        with opener.open(req,timeout=10) as response:
+            return json.load(response)
+    assert len(api("catalog"))==3
+    assert opener.open(address).status==200
+    api("scan",{"demo":True,"accounts":[{"network":n,"account":"@demo"} for n in ("instagram","youtube","x")],"scope":{"kinds":["post","comment","like"],"reasons":["harassment","threat","identity"]}})
+    for _ in range(50):
+        report=api("state")
+        if report["state"]=="report":break
+        time.sleep(.1)
+    assert len(report["rows"])==120
+    for n in ("instagram","youtube","x"):
+        assert n+"-social-cleanup" in api("skill",{"network":n,"account":"@demo","scope":{}})["task"]
+    api("exit",{})
+    assert process.wait(timeout=15)==0
+    print("Packaged demo and all three skill tasks passed.")
+finally:
+    if process.poll() is None:
+        process.terminate()
